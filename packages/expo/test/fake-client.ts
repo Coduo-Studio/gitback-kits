@@ -1,0 +1,75 @@
+import type { BugInput, components, FeedbackInput, GitbackClient, GitbackResult, OperationId } from "@gitback/core";
+
+type Match = components["schemas"]["__shared"]["$defs"]["FeedbackMatch"];
+type Status = "written" | "held" | "dropped";
+type Failure = { kind: string; status: number | null; message: string };
+
+export type FakeClient = ReturnType<typeof createFakeClient>;
+
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(/\W+/).filter((word) => word.length > 2);
+}
+
+export function createFakeClient() {
+  const board = {
+    published: true,
+    items: [] as Match[],
+    voters: new Map<string, number>(),
+    posts: [] as FeedbackInput[],
+    bugs: [] as BugInput[],
+    searches: [] as string[],
+    nextStatus: "written" as Status,
+    failures: new Map<OperationId, Failure>(),
+  };
+
+  const failed = <Op extends OperationId>(operationId: Op): GitbackResult<Op> | null => {
+    const failure = board.failures.get(operationId);
+    if (!failure) return null;
+    board.failures.delete(operationId);
+    return { ok: false, error: failure } as GitbackResult<Op>;
+  };
+  const unpublished = { ok: false, error: { kind: "unpublished", status: 403, message: "Board is not published" } } as const;
+
+  const vote = (operationId: "votes-post" | "votes-delete", delta: 1 | -1) => async ({ subjectId }: { subjectId: string }) => {
+    const failure = failed(operationId);
+    if (failure) return failure;
+    if (!board.published) return unpublished;
+    const item = board.items.find((candidate) => candidate.id === subjectId);
+    if (!item) return { ok: false, error: { kind: "not-found", status: 404, message: "No such item" } } as const;
+    item.votes = { ...item.votes, app: item.votes.app + delta };
+    return { ok: true, data: { subjectId, voted: delta === 1, votes: item.votes } } as const;
+  };
+
+  const client: GitbackClient = {
+    feedback: async (input) => {
+      const failure = failed("feedback");
+      if (failure) return failure;
+      board.posts.push(input);
+      const id = `D_${board.posts.length}`;
+      board.items.push({ id, number: board.posts.length, title: input.title, votes: { web: 0, app: 0 } });
+      return { ok: true, data: { id, status: board.nextStatus } };
+    },
+    "feedback-matches": async ({ q }) => {
+      board.searches.push(q);
+      const failure = failed("feedback-matches");
+      if (failure) return failure;
+      if (!board.published) return unpublished;
+      const wanted = wordsOf(q);
+      const matches = board.items.filter((item) => wordsOf(item.title).some((word) => wanted.includes(word)));
+      return { ok: true, data: { matches: matches.map((item) => ({ ...item })) } };
+    },
+    roadmap: async () => ({ ok: true, data: { items: [] } }),
+    "votes-post": vote("votes-post", 1),
+    "votes-delete": vote("votes-delete", -1),
+    bugs: async (input) => {
+      const failure = failed("bugs");
+      if (failure) return failure;
+      board.bugs.push(input);
+      return { ok: true, data: { id: `I_${board.bugs.length}`, status: board.nextStatus } };
+    },
+    installId: async () => "install-1",
+    identify: async () => undefined,
+  };
+
+  return { board, client };
+}
