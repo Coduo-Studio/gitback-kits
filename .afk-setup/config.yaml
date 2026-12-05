@@ -1,0 +1,108 @@
+# How this stack is verified. Human-edited, committed, read-only to the runner.
+# Everything commented out below is optional — uncomment a line to use it.
+
+# Two rules for the keys you write by hand, which nothing else will tell you:
+#
+# defaultChecks is the PER-LANE list. Lanes run in parallel, so name the host
+#   singleton each command touches — a database, a fixed port, a simulator, a
+#   derived-data path — and either key it off $PWD or hoist it into
+#   baselineChecks. Two lanes reaching one shared thing is the failure that
+#   looks like a flaky test.
+#
+# baselineChecks is read ALONE by the branch-cut baseline and by the fix gate,
+#   and unioned with defaultChecks at integration (unless integrationChecks
+#   is set, which replaces it there). So write it as the FULL
+#   list including the lane commands, not as the extras — it is not a
+#   supplement, and a partial list silently narrows two of the three gates.
+#
+# Host singletons: none. Lint, typecheck, vitest (core, on msw) and jest-expo
+# (the Expo kit, rendered in Node) touch no port, database or simulator. The
+# simulator and staging run are the last task's orchestrator steps, never a check.
+defaultChecks:
+  - pnpm run lint
+  - pnpm run typecheck
+  - pnpm run test
+  - scripts/no-comments
+
+baselineChecks:
+  - pnpm run lint
+  - pnpm run typecheck
+  - pnpm run test
+  - scripts/no-comments
+
+# Not `link: [node_modules]`: a pnpm workspace keeps a node_modules in every
+# package, and a linked root would resolve @gitback/core to the main checkout's
+# copy instead of the lane's. --offline installs from the pnpm store with no
+# registry, so it works where the verifier has no network.
+worktreeSetup:
+  link: []
+  copy: []
+  run:
+    - pnpm install --frozen-lockfile --offline
+
+maxParallel: 3
+
+# Whether the product has users yet: pre-launch or launched. Read by the stop
+# forecast and by the merge guardrails. The owner changes it on launch day; no agent
+# does. Mirrors "## Launch status" in AGENTS.md.
+launchStatus: pre-launch
+
+# No CI in this repo yet. `afk merge`'s ci-green guard then needs a green gate
+# or baseline recorded at the PR head instead of PR checks.
+merge:
+  ci: none
+
+# Paths whose change widens what an agent may do unattended, so a bad one is not
+# undone by a revert after it has run. A task naming one needs `gate: before` or
+# a waiver on the epic, and the merge verb refuses a PR that touches one.
+# Nothing here is one yet: no kit is published to npm, so no shipped app calls it.
+# oneWayDoors:
+#   publish: [packages/*/package.json]
+
+# Which top-level keys of a protected JSON file a lane may edit. The default
+# below is applied when this key is absent; `package.json: []` reverts every
+# edit, as the runner did before. A reverted package.json or lockfile blocks the
+# lane, because its checks ran against a chain that file no longer describes.
+# protectedEdits:
+#   package.json: [scripts]
+
+# Which produced files must be registered in package.json's `scripts` block by
+# hand. A lane that writes one and never wires it in reports green over a file
+# that never ran, which is what three live epics shipped. The default below is
+# applied when this key is absent; a glob-discovered suite needs no entry and
+# must not be listed here.
+# testScripts: ["scripts/test-*"]
+
+agent:
+  timeoutMs: 3600000
+  # Lanes run direct by default. herdr is opt-in, for attended runs.
+  # runtime: herdr
+  # model: claude-opus-5-5
+  # reasoningEffort: medium
+  # maxBuilderRetries: 1
+
+# Skills each role gets. `always` is a rule the agent must apply; `offer` is a
+# choice it applies only when the task needs it. `notes` is prose for a stack
+# with no skill at all. Proposed by `afk stack detect`; hand-edited afterwards.
+# `vitest` is enabled as a plugin but the runner ships no role binding for it.
+roles:
+  # No role pins a model or effort here: every role takes its default from
+  # scripts/roles.mjs in the runner.
+
+  # --- builders: write code ---------------------------------------------------
+  implementer:
+    network: ["docs.expo.dev"]
+    always: [coduo-implement, karpathy-guidelines]
+    offer: [emil-design-eng, baseline-ui, ponytail, tdd]
+    notes: "This repo holds the Gitback in-app feedback kits: packages/core (@gitback/core, a typed client for Gitback's /v1 API, tested with vitest and msw) and packages/expo (@gitback/expo, React Native components, tested with jest-expo and @testing-library/react-native), plus apps/example, an Expo app that uses the kit. The /v1 contract is packages/core/spec/openapi.json, a pinned copy of the Gitback repo's api-docs/openapi.json; never edit it by hand. Expo is SDK 58: read https://docs.expo.dev/versions/v58.0.0/ before using an Expo or React Native API, never recall it from memory. Run apps with the Expo CLI, never a bare React Native command; ios/ and android/ are generated and gitignored. Every dependency is installed on main: never add one to a package.json; if an import is missing, stop and say so. No code comments: scripts/no-comments fails the gate on any new one, so put the fact in a name, a constant or a test."
+  integrator:
+    offer: [resolving-merge-conflicts]
+
+  # --- reviewers: gate the epic -----------------------------------------------
+  verifier:
+    offer: [diagnosing-bugs, react-doctor:react-doctor]
+  fixer:
+    always: [karpathy-guidelines, coduo-no-comments]
+    offer: [diagnosing-bugs]
+  reflector:
+    notes: "Write the reflection and nothing else. Do not update memory files, CLAUDE.md, or any knowledge base; the operator reads the document and decides what to keep."

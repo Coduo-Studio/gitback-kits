@@ -1,0 +1,46 @@
+{
+  "name": "@gitback/expo",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "jest --passWithNoTests"
+  },
+  "jest": {
+    "preset": "jest-expo"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "^0.88.1",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.3",
+    "expo": "~58.1.1",
+    "expo-application": "~58.1.2",
+    "expo-crypto": "~58.0.9",
+    "expo-secure-store": "~58.0.3",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-view-shot": "6.1.1",
+    "test-renderer": "1.3.0",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "expo-application": "*",
+    "expo-crypto": "*",
+    "expo-secure-store": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-view-shot": "*"
+  },
+  "dependencies": {
+    "@gitback/core": "workspace:*"
+  }
+}

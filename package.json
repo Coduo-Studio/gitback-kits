@@ -1,0 +1,27 @@
+{
+  "name": "gitback-kits",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "test": "vitest run --dir scripts && pnpm -r --no-bail test",
+    "no-comments": "scripts/no-comments",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run no-comments"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-you-might-not-need-an-effect": "1.4.0",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

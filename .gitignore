@@ -1,0 +1,13 @@
+node_modules/
+.afk/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.tsbuildinfo
+.env*
+!.env.example
+.DS_Store
+coverage/
+.claude/settings.local.json
