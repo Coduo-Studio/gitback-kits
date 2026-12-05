@@ -1,0 +1,105 @@
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import { FAILURE_LINES } from "../failures";
+import { SEARCH_PAUSE_MS } from "../FeedbackSheet";
+import { openFeedback } from "../../test/render-kit";
+
+jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
+jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));
+
+const typeFeedback = (text: string) => fireEvent.changeText(screen.getByLabelText("Your feedback"), text);
+
+test("POST-01 I post feedback and see the new item", async () => {
+  const { board, user } = await openFeedback();
+  await typeFeedback("Dark mode for the reader\nThe white page hurts at night.");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  expect(await screen.findByText("Posted")).toBeOnTheScreen();
+  expect(screen.getByText("Dark mode for the reader")).toBeOnTheScreen();
+  expect(board.posts).toEqual([{ title: "Dark mode for the reader", body: "The white page hurts at night." }]);
+});
+
+test("MATCH-01 I type and see matching feedback with its Vote count after a short pause", async () => {
+  const { board } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 3, app: 2 } });
+  await typeFeedback("dark theme");
+
+  expect(board.searches).toEqual([]);
+  expect(await screen.findByText("Already asked")).toBeOnTheScreen();
+  expect(screen.getByText("Dark mode please")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Vote on Dark mode please" })).toHaveTextContent("Vote 5");
+  expect(board.searches).toEqual(["dark theme"]);
+});
+
+test("VOTE-01 I Vote on a match and take it back", async () => {
+  const { board, user } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  await typeFeedback("dark mode");
+  await user.press(await screen.findByRole("button", { name: "Vote on Dark mode please" }));
+
+  const voted = await screen.findByRole("button", { name: "Take back Vote on Dark mode please" });
+  expect(voted).toHaveTextContent("Voted 2");
+  expect(voted).toBeSelected();
+  expect(board.items[0]?.votes.app).toBe(2);
+
+  await user.press(voted);
+  const unvoted = await screen.findByRole("button", { name: "Vote on Dark mode please" });
+  expect(unvoted).toHaveTextContent("Vote 1");
+  expect(unvoted).not.toBeSelected();
+  expect(board.items[0]?.votes.app).toBe(1);
+});
+
+test("PRIV-01 on a posts-only Board I see no matches and no Vote control, and can still post", async () => {
+  const { board, user } = await openFeedback();
+  board.published = false;
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  await typeFeedback("dark mode");
+  await act(() => new Promise((resolve) => setTimeout(resolve, SEARCH_PAUSE_MS * 2)));
+
+  expect(board.searches).toEqual(["dark mode"]);
+  expect(screen.queryByText("Already asked")).toBeNull();
+  expect(screen.queryByText("Dark mode please")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Vote/ })).toBeNull();
+
+  await typeFeedback("dark mode again");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+  expect(await screen.findByText("Posted")).toBeOnTheScreen();
+  expect(board.searches).toEqual(["dark mode"]);
+});
+
+const postFailures = [
+  ["rate limited", { kind: "capped", status: 429, message: "cap" }, FAILURE_LINES["rate-limited"]],
+  ["Board unavailable", { kind: "unauthorized", status: 401, message: "Unknown key" }, FAILURE_LINES["board-unavailable"]],
+  ["network", { kind: "network", status: null, message: "TypeError: Network request failed" }, FAILURE_LINES.network],
+] as const;
+
+test.each(postFailures)("posting feedback when %s shows one line and keeps the text", async (_name, failure, line) => {
+  const { board, user } = await openFeedback();
+  board.failures.set("feedback", failure);
+  await typeFeedback("Dark mode");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  expect(await screen.findByText(line)).toBeOnTheScreen();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("Dark mode");
+});
+
+test("held for review on a feedback post shows one line and keeps the text", async () => {
+  const { board, user } = await openFeedback();
+  board.nextStatus = "held";
+  await typeFeedback("Dark mode");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  expect(await screen.findByText(FAILURE_LINES["held-for-review"])).toBeOnTheScreen();
+  expect(screen.queryByText("Posted")).toBeNull();
+  expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("Dark mode");
+});
+
+test("Module unavailable while searching shows one line and keeps the text", async () => {
+  const { board } = await openFeedback();
+  board.failures.set("feedback-matches", { kind: "not-found", status: 404, message: "Feedback Module is off" });
+  await typeFeedback("dark mode");
+
+  expect(await screen.findByText(FAILURE_LINES["module-unavailable"])).toBeOnTheScreen();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("dark mode");
+});
