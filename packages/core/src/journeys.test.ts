@@ -132,7 +132,7 @@ describe(`journeys (${live ? STAGING_TARGET : "msw fake Board"})`, () => {
     expect(retracted.voted).toBe(false);
     expect(retracted.votes.app).toBe(subject.votes.app);
 
-    expect(errorOf(await gitback["votes-post"]({ subjectId: "D_nowhere" }))).toMatchObject({ kind: "not-found", status: 404 });
+    expect(errorOf(await gitback["votes-post"]({ subjectId: "D_nowhere" }))).toMatchObject({ kind: "no-item", status: 404 });
   });
 
   journey("BUG-01 a bug with a screenshot is reported with the image", async () => {

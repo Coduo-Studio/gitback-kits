@@ -90,3 +90,26 @@ test("held for review on a bug shows one line and keeps the text", async () => {
   expect(await screen.findByText(FAILURE_LINES["held-for-review"])).toBeOnTheScreen();
   expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
 });
+
+test("BUG-01 sending a bug to a Board that is no longer claimed shows the Board isn't available line and keeps the text", async () => {
+  const { board, user } = await openBugReport();
+  board.failures.set("bugs", { kind: "unclaimed", status: 403, message: "Board is no longer claimed" });
+  await describeBug("Crash on launch");
+  await user.press(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText(FAILURE_LINES["board-unavailable"])).toBeOnTheScreen();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
+  expect(board.bugs).toEqual([]);
+});
+
+test("BUG-01 sending a bug when Gitback answers with an error it does not document shows the server line and keeps the text", async () => {
+  const { board, user } = await openBugReport();
+  board.failures.set("bugs", { kind: "server", status: 500, message: "Internal Server Error" });
+  await describeBug("Crash on launch");
+  await user.press(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Gitback had a problem. Try again in a little while.")).toBeOnTheScreen();
+  expect(screen.queryByText(FAILURE_LINES.network)).toBeNull();
+  expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
+});

@@ -1,10 +1,14 @@
+import type { GitbackErrorKind, PostStatus } from "@gitback/core";
+
 export type FailureKind =
   | "rate-limited"
   | "board-unavailable"
   | "module-unavailable"
   | "held-for-review"
   | "dropped"
+  | "item-gone"
   | "network"
+  | "server"
   | "image-rejected"
   | "invalid";
 
@@ -14,6 +18,8 @@ export const FAILURE_LINES = {
   "module-unavailable": "Feedback is turned off on this Board.",
   "held-for-review": "Thanks. Your post is held for review before it shows on the Board.",
   dropped: "The Board couldn't save this. Try again later.",
+  "item-gone": "This item is no longer on the Board.",
+  server: "Gitback had a problem. Try again in a little while.",
   network: "Couldn't reach Gitback. Check your connection and try again.",
   "image-rejected": "The screenshot was rejected. Remove it and send again.",
   invalid: "Something is missing. Check your text and try again.",
@@ -23,18 +29,21 @@ const FAILURE_BY_ERROR_KIND = {
   capped: "rate-limited",
   unauthorized: "board-unavailable",
   unpublished: "board-unavailable",
+  unclaimed: "board-unavailable",
   "not-found": "module-unavailable",
+  "no-item": "item-gone",
   network: "network",
+  server: "server",
   "too-large": "image-rejected",
   "unsupported-type": "image-rejected",
   invalid: "invalid",
-} as const satisfies Record<string, FailureKind>;
+} as const satisfies Record<GitbackErrorKind, FailureKind>;
 
-export function failureOf(error: { kind: keyof typeof FAILURE_BY_ERROR_KIND }): FailureKind {
+export function failureOf(error: { kind: GitbackErrorKind }): FailureKind {
   return FAILURE_BY_ERROR_KIND[error.kind];
 }
 
-export function failureOfStatus(status: "written" | "held" | "dropped"): FailureKind | null {
+export function failureOfStatus(status: PostStatus): FailureKind | null {
   if (status === "held") return "held-for-review";
   if (status === "dropped") return "dropped";
   return null;

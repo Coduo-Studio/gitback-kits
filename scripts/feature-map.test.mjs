@@ -21,6 +21,13 @@ export function readRows(map) {
   });
 }
 
+export function rowsWithTextAfterLastPipe(map) {
+  return map
+    .split("\n")
+    .filter((line) => mapRow.test(line) && !line.trimEnd().endsWith("|"))
+    .map((line) => mapRow.exec(line)[1]);
+}
+
 export function testNamesIn(source) {
   return [...source.matchAll(testName)].map(([, , name]) => name);
 }
@@ -57,6 +64,14 @@ test("the feature map lists each journey once", () => {
   const ids = rows.map((row) => row.id);
   expect(ids.length).toBeGreaterThan(0);
   expect(ids).toEqual([...new Set(ids)]);
+});
+
+test("no row in the feature map has text after its last pipe", () => {
+  expect(rowsWithTextAfterLastPipe(map)).toEqual([]);
+});
+
+test("a row with text after its last pipe is caught", () => {
+  expect(rowsWithTextAfterLastPipe("| AB-01 | x | test: y | a |\n| AB-02 | x | test: y | a |, b\n| AB-03 | x | test: y | a |  ")).toEqual(["AB-02"]);
 });
 
 test("every journey in the feature map that is not planned has a test named with its ID, and every proof exists", () => {

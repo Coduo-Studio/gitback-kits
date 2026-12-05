@@ -1,7 +1,5 @@
-import type { BugInput, components, FeedbackInput, GitbackClient, GitbackResult, OperationId } from "@gitback/core";
+import type { BugInput, FeedbackInput, FeedbackMatch as Match, GitbackClient, GitbackResult, OperationId, PostStatus as Status } from "@gitback/core";
 
-type Match = components["schemas"]["__shared"]["$defs"]["FeedbackMatch"];
-type Status = "written" | "held" | "dropped";
 type Failure = { kind: string; status: number | null; message: string };
 
 export type FakeClient = ReturnType<typeof createFakeClient>;
@@ -35,7 +33,7 @@ export function createFakeClient() {
     if (failure) return failure;
     if (!board.published) return unpublished;
     const item = board.items.find((candidate) => candidate.id === subjectId);
-    if (!item) return { ok: false, error: { kind: "not-found", status: 404, message: "No such item" } } as const;
+    if (!item) return { ok: false, error: { kind: "no-item", status: 404, message: "No such item" } } as const;
     item.votes = { ...item.votes, app: item.votes.app + delta };
     return { ok: true, data: { subjectId, voted: delta === 1, votes: item.votes } } as const;
   };

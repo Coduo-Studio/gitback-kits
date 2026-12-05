@@ -103,3 +103,62 @@ test("Module unavailable while searching shows one line and keeps the text", asy
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("dark mode");
 });
+
+test("POST-01 posting on a Board that is no longer claimed shows the Board isn't available line, keeps the text and the matches", async () => {
+  const { board, user } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  board.failures.set("feedback", { kind: "unclaimed", status: 403, message: "Board is no longer claimed" });
+  await typeFeedback("dark mode");
+  await screen.findByRole("button", { name: "Vote on Dark mode please" });
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  expect(await screen.findByText(FAILURE_LINES["board-unavailable"])).toBeOnTheScreen();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("dark mode");
+  expect(screen.getByRole("button", { name: "Vote on Dark mode please" })).toBeOnTheScreen();
+  expect(board.posts).toEqual([]);
+});
+
+test("POST-01 posting when Gitback answers with an error it does not document shows the server line and keeps the text", async () => {
+  const { board, user } = await openFeedback();
+  board.failures.set("feedback", { kind: "server", status: 500, message: "Internal Server Error" });
+  await typeFeedback("Dark mode");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  expect(await screen.findByText("Gitback had a problem. Try again in a little while.")).toBeOnTheScreen();
+  expect(screen.queryByText(FAILURE_LINES.network)).toBeNull();
+  expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("Dark mode");
+});
+
+test("VOTE-01 a Vote on an item that left the Board says so, not that Feedback is off", async () => {
+  const { board, user } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  await typeFeedback("dark mode");
+  const vote = await screen.findByRole("button", { name: "Vote on Dark mode please" });
+  board.items.length = 0;
+  await user.press(vote);
+
+  expect(await screen.findByText("This item is no longer on the Board.")).toBeOnTheScreen();
+  expect(screen.queryByText(FAILURE_LINES["module-unavailable"])).toBeNull();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+});
+
+test("PRIV-01 a Vote refused because the Board is not published switches the sheet to posts-only, and posting still works", async () => {
+  const { board, user } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  await typeFeedback("dark mode");
+  const vote = await screen.findByRole("button", { name: "Vote on Dark mode please" });
+  board.published = false;
+  await user.press(vote);
+
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(screen.queryByText("Already asked")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Vote/ })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await typeFeedback("dark mode again");
+  await act(() => new Promise((resolve) => setTimeout(resolve, SEARCH_PAUSE_MS * 2)));
+  expect(board.searches).toEqual(["dark mode"]);
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+  expect(await screen.findByText("Posted")).toBeOnTheScreen();
+});

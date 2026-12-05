@@ -23,33 +23,25 @@ export type OperationId = keyof operations;
 type Responses<Op extends OperationId> = operations[Op]["responses"];
 type SuccessStatus = 200 | 201;
 type ErrorStatus<Op extends OperationId> = Exclude<keyof Responses<Op>, SuccessStatus>;
-type AnyErrorStatus = { [Op in OperationId]: ErrorStatus<Op> }[OperationId];
 
-const ERROR_KIND_BY_STATUS = {
-  400: "invalid",
-  401: "unauthorized",
-  403: "unpublished",
-  404: "not-found",
-  413: "too-large",
-  415: "unsupported-type",
-  429: "capped",
-} as const satisfies Record<AnyErrorStatus, string>;
+export const ERROR_KIND_BY_STATUS = {
+  bugs: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped" },
+  "feedback-matches": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "not-found" },
+  feedback: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 429: "capped" },
+  roadmap: { 401: "unauthorized", 403: "unpublished", 404: "not-found" },
+  "votes-post": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
+  "votes-delete": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
+} as const satisfies { [Op in OperationId]: Record<ErrorStatus<Op>, string> };
 
-export const DOCUMENTED_ERROR_STATUSES = {
-  bugs: { 400: true, 401: true, 413: true, 415: true, 429: true },
-  "feedback-matches": { 400: true, 401: true, 403: true, 404: true },
-  feedback: { 400: true, 401: true, 429: true },
-  roadmap: { 401: true, 403: true, 404: true },
-  "votes-post": { 400: true, 401: true, 403: true, 404: true, 429: true },
-  "votes-delete": { 400: true, 401: true, 403: true, 404: true, 429: true },
-} as const satisfies { [Op in OperationId]: Record<ErrorStatus<Op>, true> };
-
-type KindByStatus = typeof ERROR_KIND_BY_STATUS;
-export type ErrorKind<Op extends OperationId> = KindByStatus[Extract<ErrorStatus<Op>, keyof KindByStatus>];
+type KindByStatus<Op extends OperationId> = (typeof ERROR_KIND_BY_STATUS)[Op];
+export type ErrorKind<Op extends OperationId> = Op extends OperationId ? KindByStatus<Op>[keyof KindByStatus<Op>] : never;
 
 export type GitbackError<Op extends OperationId> =
   | { kind: ErrorKind<Op>; status: number; message: string }
-  | { kind: "network"; status: number | null; message: string };
+  | { kind: "server"; status: number; message: string }
+  | { kind: "network"; status: null; message: string };
+
+export type GitbackErrorKind = GitbackError<OperationId>["kind"];
 
 type SuccessData<Op extends OperationId> = {
   [Status in Extract<keyof Responses<Op>, SuccessStatus>]: Responses<Op>[Status] extends {
@@ -67,6 +59,8 @@ type Schemas = components["schemas"];
 export type FeedbackInput = Pick<Schemas["FeedbackRequest"], "title" | "body">;
 export type MatchesInput = { q: string };
 export type VoteInput = Pick<Schemas["VoteRequest"], "subjectId">;
+export type FeedbackMatch = Schemas["__shared"]["$defs"]["FeedbackMatch"];
+export type PostStatus = Schemas["FeedbackResponse"]["status"] | Schemas["BugResponse"]["status"];
 export type BugInput = Pick<Schemas["BugRequest"], "text" | "appVersion" | "os"> & { screenshot?: Blob };
 
 type Settled = { data?: unknown; error?: unknown; response: Response };
@@ -86,9 +80,9 @@ async function settle<Op extends OperationId>(operationId: Op, request: () => Pr
   const { response } = settled;
   if (response.ok) return { ok: true, data: settled.data as SuccessData<Op> };
   const message = messageOf(settled.error, response.statusText);
-  const documented: Partial<Record<number, true>> = DOCUMENTED_ERROR_STATUSES[operationId];
-  if (!documented[response.status]) return { ok: false, error: { kind: "network", status: response.status, message } };
-  const kind = ERROR_KIND_BY_STATUS[response.status as keyof KindByStatus] as ErrorKind<Op>;
+  const kinds: Partial<Record<number, string>> = ERROR_KIND_BY_STATUS[operationId];
+  const kind = kinds[response.status] as ErrorKind<Op> | undefined;
+  if (!kind) return { ok: false, error: { kind: "server", status: response.status, message } };
   return { ok: false, error: { kind, status: response.status, message } };
 }
 

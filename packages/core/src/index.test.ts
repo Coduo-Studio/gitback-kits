@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { FAKE_BASE_URL, FAKE_ORIGIN, createFakeBoard, memoryStorage } from "../test/fake-board.ts";
 import {
   DEFAULT_BASE_URL,
-  DOCUMENTED_ERROR_STATUSES,
+  ERROR_KIND_BY_STATUS,
   INSTALL_ID_STORAGE_KEY,
   USER_ID_STORAGE_KEY,
   createGitbackClient,
@@ -32,13 +32,13 @@ describe("createGitbackClient", () => {
   test("has one method per operationId in the pinned spec", () => {
     const client = createGitbackClient({ key: KEY, storage: memoryStorage() });
     for (const { operationId } of specOperations) expect(client).toHaveProperty([operationId], expect.any(Function));
-    expect(Object.keys(DOCUMENTED_ERROR_STATUSES).sort()).toEqual(specOperations.map((op) => op.operationId).sort());
+    expect(Object.keys(ERROR_KIND_BY_STATUS).sort()).toEqual(specOperations.map((op) => op.operationId).sort());
   });
 
   test("names an error kind for each error response the spec documents, and no other", () => {
     for (const { operationId, responses } of specOperations) {
       const documented = Object.keys(responses).filter((status) => Number(status) >= 400);
-      expect(Object.keys(DOCUMENTED_ERROR_STATUSES[operationId as keyof typeof DOCUMENTED_ERROR_STATUSES])).toEqual(documented);
+      expect(Object.keys(ERROR_KIND_BY_STATUS[operationId as keyof typeof ERROR_KIND_BY_STATUS])).toEqual(documented);
     }
   });
 
@@ -87,10 +87,26 @@ describe("createGitbackClient", () => {
     expect(result).toMatchObject({ ok: false, error: { kind: "network", status: null } });
   });
 
-  test("answers network, with the status, for a response the spec does not document", async () => {
+  test("answers server, with the status, for a response the spec does not document", async () => {
     server.use(http.get(`${FAKE_ORIGIN}/api/v1/roadmap`, () => HttpResponse.json({ error: "Down" }, { status: 503 })));
     const result = await createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() }).roadmap();
-    expect(result).toEqual({ ok: false, error: { kind: "network", status: 503, message: "Down" } });
+    expect(result).toEqual({ ok: false, error: { kind: "server", status: 503, message: "Down" } });
+  });
+
+  test("answers unclaimed for a 403 on a write, and no-item for a 404 on a Vote", async () => {
+    const unclaimed = () => HttpResponse.json({ error: "Board is no longer claimed" }, { status: 403 });
+    server.use(
+      http.post(`${FAKE_ORIGIN}/api/v1/feedback`, unclaimed),
+      http.post(`${FAKE_ORIGIN}/api/v1/bugs`, unclaimed),
+      http.post(`${FAKE_ORIGIN}/api/v1/votes`, () => HttpResponse.json({ error: "No such item" }, { status: 404 })),
+    );
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() });
+    expect(await client.feedback({ title: "Hi" })).toMatchObject({ ok: false, error: { kind: "unclaimed", status: 403 } });
+    expect(await client.bugs({ text: "Crash", appVersion: "1.0", os: "iOS 26" })).toMatchObject({
+      ok: false,
+      error: { kind: "unclaimed", status: 403 },
+    });
+    expect(await client["votes-post"]({ subjectId: "D_gone" })).toMatchObject({ ok: false, error: { kind: "no-item", status: 404 } });
   });
 
   test("maps a documented error to its kind with the server's message", async () => {

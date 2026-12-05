@@ -1,11 +1,9 @@
-import type { components, GitbackClient } from "@gitback/core";
+import type { FeedbackMatch as Match, GitbackClient } from "@gitback/core";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import type { ResolvedTheme } from "./theme";
 import { FailureLine, Field, PrimaryButton, SectionLabel, Sheet } from "./ui";
-
-type Match = components["schemas"]["__shared"]["$defs"]["FeedbackMatch"];
 
 export const SEARCH_PAUSE_MS = 400;
 export const MIN_SEARCH_LENGTH = 3;
@@ -39,11 +37,15 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
       return;
     }
     if (result.error.kind === "unpublished") {
-      setPostsOnly(true);
-      setMatches([]);
+      enterPostsOnly();
       return;
     }
     setFailure(failureOf(result.error));
+  };
+
+  const enterPostsOnly = () => {
+    setPostsOnly(true);
+    setMatches([]);
   };
 
   const changeText = (next: string) => {
@@ -63,6 +65,10 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
     setFailure(null);
     const vote = voted.has(match.id) ? client["votes-delete"] : client["votes-post"];
     const result = await vote({ subjectId: match.id });
+    if (!result.ok && result.error.kind === "unpublished") {
+      enterPostsOnly();
+      return;
+    }
     if (!result.ok) {
       setFailure(failureOf(result.error));
       return;
