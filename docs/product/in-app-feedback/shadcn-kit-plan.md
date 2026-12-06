@@ -21,12 +21,11 @@ Agreed with Fable on 2026-12-06 after one round. Checked against shadcn CLI 4.24
   - Aria's `Sheet` is the overlay itself, opened with `isOpen` (shadcn `bases/aria/ui/sheet.tsx:64`).
   - Aria's Button uses `isDisabled`.
   - The installer stops on `base: "aria"` and says it's not supported yet. Per-base items wait for an Aria Client.
-- **The publishable key goes in an env var named for the Client's framework**, and the installer writes the real value into the app's env file. Sahil's ruling (2026-12-06): "base it on client's setup, and give it to client anyways".
-  - Next uses `NEXT_PUBLIC_GITBACK_KEY`.
-  - Vite and React Router use `VITE_GITBACK_KEY`.
-  - Astro uses `PUBLIC_GITBACK_KEY`.
-  - TanStack Start uses `VITE_GITBACK_KEY`.
-  - The installer writes the one line the client factory needs to read it. The key is publishable, so writing it is safe.
+- **The publishable key is never written by the installer.** Sahil's rulings (2026-12-06): "base it on client's setup" and "you dont write. you show it at the end for the user to write". The installer reads the framework and, at the end, shows the Client the exact line to add:
+  - Next: `NEXT_PUBLIC_GITBACK_KEY=<key>`
+  - Vite, React Router, TanStack Start: `VITE_GITBACK_KEY=<key>`
+  - Astro: `PUBLIC_GITBACK_KEY=<key>`
+  - The items declare no `envVars`, so the CLI writes no env file.
 - **The web lib carries a `localStorage` storage adapter**, because `@gitback/core` needs an async storage.
 - **Stories match the Expo and SwiftUI kits:** matches, Votes, post, a bug report with a screenshot, the install id, `identify`, and the link to the posted item.
 
@@ -42,7 +41,7 @@ Agreed with Fable on 2026-12-06 after one round. Checked against shadcn CLI 4.24
    3. On a yes, run `init --base ui-sdk --preset <name>`. Pass `--preset` every time, because `-y` alone still stops at the preset prompt.
    4. Run a separate `add`. Never pass the kit URL to `init`, which overwrites.
 4. If `base` is `aria`, stop: it is not supported yet.
-5. If there is no app at all, there is no install path. A feedback kit needs an app.
+5. If there is no app at all, there is no install path. Sahil (2026-12-06): "No new app".
 
 ## Proof
 
