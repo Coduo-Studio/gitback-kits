@@ -31,17 +31,18 @@ Agreed with Fable on 2026-12-06 after one round. Checked against shadcn CLI 4.24
 
 ## Install flow (run by the install skill)
 
-1. Run `npx shadcn@latest info --json`.
-2. If `config` exists and `base` is base, radix or ui-sdk:
-   1. Run `add <item-url> --dry-run` and show it to the Client.
-   2. Run `add <item-url>` without `--overwrite`. Interactive `add` prompts per existing file and defaults to No.
+The shadcn CLI does the checks. A run on a Gitback worktree, with Gitback as the Client (2026-12-06), showed this. The kit adds four rules and nothing else:
+
+1. Run `npx shadcn@latest info --json`. If `base` is `aria`, stop and say it isn't supported yet.
+2. If `config` exists:
+   1. Run `add <items> --dry-run` and show it to the Client.
+   2. Run `add <items>` and answer No to every overwrite question. On Gitback that kept all 5 of its own primitives and created only the 3 kit files. `-y` does not answer those questions; a closed stdin aborts the add.
 3. If `config` is null:
-   1. Check the app has Tailwind, an import alias and a clean git tree. If it doesn't, stop and say what's missing. `init` fails without Tailwind or an alias (`preflight-init.ts:113-143`).
-   2. Tell the Client what `init` changes. It is not additive: it writes components with `overwrite: true`, overwrites CSS variables and can edit the Next layout for fonts.
-   3. On a yes, run `init --base ui-sdk --preset <name>`. Pass `--preset` every time, because `-y` alone still stops at the preset prompt.
-   4. Run a separate `add`. Never pass the kit URL to `init`, which overwrites.
-4. If `base` is `aria`, stop: it is not supported yet.
-5. If there is no app at all, there is no install path. Sahil (2026-12-06): "No new app".
+   1. Ask the Client first, because `init` overwrites components, CSS variables and fonts.
+   2. On a yes, run `init --base ui-sdk --preset <name>`, then a separate `add`. If Tailwind or an alias is missing, shadcn's own preflight stops before writing anything and says what to install. The kit only passes that message on.
+4. At the end, print the key line for the Client to add. The kit writes no env file.
+
+Seen in the run: `add` also added the npm package `cn@^0.5.2` to `package.json`. It came from shadcn's base style, not from the kit. The installer should name it in its summary.
 
 ## Proof
 
