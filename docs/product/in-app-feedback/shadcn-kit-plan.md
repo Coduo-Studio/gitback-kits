@@ -21,7 +21,12 @@ Agreed with Fable on 2026-12-06 after one round. Checked against shadcn CLI 4.24
   - Aria's `Sheet` is the overlay itself, opened with `isOpen` (shadcn `bases/aria/ui/sheet.tsx:64`).
   - Aria's Button uses `isDisabled`.
   - The installer stops on `base: "aria"` and says it's not supported yet. Per-base items wait for an Aria Client.
-- **The publishable key is a prop or argument of the client factory**, not an env var. `NEXT_PUBLIC_*` breaks Vite, and the key is publishable anyway. The installer writes the real value.
+- **The publishable key goes in an env var named for the Client's framework**, and the installer writes the real value into the app's env file. Sahil's ruling (2026-12-06): "base it on client's setup, and give it to client anyways".
+  - Next uses `NEXT_PUBLIC_GITBACK_KEY`.
+  - Vite and React Router use `VITE_GITBACK_KEY`.
+  - Astro uses `PUBLIC_GITBACK_KEY`.
+  - TanStack Start uses `VITE_GITBACK_KEY`.
+  - The installer writes the one line the client factory needs to read it. The key is publishable, so writing it is safe.
 - **The web lib carries a `localStorage` storage adapter**, because `@gitback/core` needs an async storage.
 - **Stories match the Expo and SwiftUI kits:** matches, Votes, post, a bug report with a screenshot, the install id, `identify`, and the link to the posted item.
 
@@ -50,13 +55,9 @@ Agreed with Fable on 2026-12-06 after one round. Checked against shadcn CLI 4.24
 2. `@gitback/core` is built and published to npm. It is `private: true`, at `0.0.0`, with `main` set to `src/index.ts`. The Expo kit needs this publish too.
 3. Then the gitback-shadcn epic.
 
-## Open for Sahil
+## Decided by Sahil (2026-12-06)
 
-- **Where the registry is served.** The items are copied into Client apps as source, so there is nothing to keep private. Two options:
-  - Make gitback-kits public: `owner/repo/item` addresses work with no build and no hosting.
-  - Serve built JSON from `gitback.us/r/<item>.json`: Gitback owns that address, and it survives a repo or org rename. It costs a build step from gitback-kits into gitback's `public/r/`.
-
-  Either way, there is no `@gitback` namespace in v1, because a full address works and saves the Client editing `components.json`.
+- **Registry:** gitback-kits becomes public when Gitback as a whole goes public. Items are then addressed as `Coduo-Studio/gitback-kits/<item>`, with no hosting and no `@gitback` namespace. Until then, only accounts with repo access can install (the CLI uses `GH_TOKEN` or `gh` auth on a private repo), which is enough for CI and the staging run.
 
 ## Not checked yet
 
