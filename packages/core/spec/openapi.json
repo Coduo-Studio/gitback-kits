@@ -484,6 +484,11 @@
               "held",
               "dropped"
             ]
+          },
+          "link": {
+            "description": "The new Issue's link, the one its row on the Board opens. Present only when `status` is `written`.",
+            "type": "string",
+            "format": "uri"
           }
         },
         "required": [
@@ -531,6 +536,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "userId": {
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "screenshot": {
             "type": "string",
@@ -581,6 +592,11 @@
               "held",
               "dropped"
             ]
+          },
+          "link": {
+            "description": "The new Discussion's page on the Board. Present only when `status` is `written`.",
+            "type": "string",
+            "format": "uri"
           }
         },
         "required": [
@@ -610,6 +626,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "userId": {
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": [
@@ -662,6 +684,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "userId": {
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": [

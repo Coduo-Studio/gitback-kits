@@ -86,6 +86,7 @@ export interface components {
         BugResponse: {
             id: string;
             status: "written" | "held" | "dropped";
+            link?: string;
         };
         Error: {
             error: string;
@@ -96,6 +97,7 @@ export interface components {
             appVersion: string;
             os: string;
             installId: string;
+            userId?: string;
             screenshot?: string | unknown | unknown;
         };
         MatchesResponse: {
@@ -104,12 +106,14 @@ export interface components {
         FeedbackResponse: {
             id: string;
             status: "written" | "held" | "dropped";
+            link?: string;
         };
         FeedbackRequest: {
             kind?: "feedback";
             title: string;
             body?: string;
             installId: string;
+            userId?: string;
         };
         RoadmapResponse: {
             items: components["schemas"]["__shared"]["$defs"]["RoadmapItem"][];
@@ -122,6 +126,7 @@ export interface components {
         VoteRequest: {
             subjectId: string;
             installId: string;
+            userId?: string;
         };
         __shared: {
             $defs: {
