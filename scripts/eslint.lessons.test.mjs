@@ -9,7 +9,17 @@ RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 
-const cases = {};
+const cases = {
+  "kit-uses-core-named-types": {
+    invalid: [
+      {
+        code: 'import type { components } from "@gitback/core"; type Match = components["schemas"]["__shared"]["$defs"]["FeedbackMatch"];',
+        errors: 1,
+      },
+    ],
+    valid: [{ code: 'import type { FeedbackMatch } from "@gitback/core"; type Match = FeedbackMatch;' }],
+  },
+};
 
 describe("lessons", () => {
   it("every lesson has red and green fixtures, and every fixture has a lesson", () => {
