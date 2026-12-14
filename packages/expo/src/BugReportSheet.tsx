@@ -2,16 +2,25 @@ import type { GitbackClient } from "@gitback/core";
 import { nativeApplicationVersion } from "expo-application";
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import { BoardLink } from "./BoardLink";
+import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import { screenshotBlob } from "./screenshot";
 import type { ResolvedTheme } from "./theme";
-import { FailureLine, Field, PrimaryButton, SectionLabel, Sheet } from "./ui";
+import { Action, Dialog, FailedStep, Field, Footer, HeldStep, Well } from "./ui";
 
 export const UNKNOWN_APP_VERSION = "unknown";
+export const BUG_TITLE = "What went wrong?";
+export const BUG_SENT_TITLE = "Bug report sent";
+
+const THUMBNAIL_WIDTH = 60;
+const THUMBNAIL_HEIGHT = 130;
+const REMOVE_SIZE = 22;
+const BUG_FIELD_MIN_HEIGHT = 96;
 
 export const appVersion = () => nativeApplicationVersion ?? UNKNOWN_APP_VERSION;
 export const osName = () => `${Platform.OS} ${Platform.Version}`;
+
+type Step = { kind: "write" } | { kind: "failed"; failure: FailureKind } | { kind: "sent"; link?: string } | { kind: "held" };
 
 async function readScreenshot(uri: string | null): Promise<{ screenshot?: Blob } | null> {
   if (!uri) return {};
@@ -35,69 +44,99 @@ export function BugReportSheet({
 }) {
   const [text, setText] = useState("");
   const [screenshotUri, setScreenshotUri] = useState(capturedUri);
-  const [failure, setFailure] = useState<FailureKind | null>(null);
+  const [step, setStep] = useState<Step>({ kind: "write" });
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<{ link?: string } | null>(null);
 
   const send = async () => {
-    setFailure(null);
     setSending(true);
     const attachment = await readScreenshot(screenshotUri);
     if (!attachment) {
       setSending(false);
-      setFailure("screenshot-unreadable");
+      setStep({ kind: "failed", failure: "screenshot-unreadable" });
       return;
     }
     const result = await client.bugs({ text: text.trim(), appVersion: appVersion(), os: osName(), ...attachment });
     setSending(false);
     if (!result.ok) {
-      setFailure(failureOf(result.error));
+      setStep({ kind: "failed", failure: failureOf(result.error) });
       return;
     }
-    const held = failureOfStatus(result.data.status);
-    if (held) {
-      setFailure(held);
-      return;
-    }
-    setSent({ link: result.data.link });
+    const statusFailure = failureOfStatus(result.data.status);
+    if (statusFailure === "held-for-review") setStep({ kind: "held" });
+    else if (statusFailure) setStep({ kind: "failed", failure: statusFailure });
+    else setStep({ kind: "sent", link: result.data.link });
   };
 
-  const { colors, fontFamily, radius } = theme;
-
-  if (sent) {
-    return (
-      <Sheet title="Report a bug" theme={theme} onClose={onClose}>
-        <Text style={{ color: colors.text, fontFamily, fontSize: 16 }}>Thanks. Your bug report is sent.</Text>
-        <BoardLink theme={theme} link={sent.link} />
-        <PrimaryButton theme={theme} label="Done" disabled={false} onPress={onClose} />
-      </Sheet>
-    );
-  }
-
   return (
-    <Sheet title="Report a bug" theme={theme} onClose={onClose}>
-      {screenshotUri ? (
-        <View style={styles.screenshotRow}>
-          <Image
-            accessibilityLabel="Screenshot"
-            source={{ uri: screenshotUri }}
-            resizeMode="contain"
-            style={[styles.screenshot, { borderRadius: radius, borderColor: colors.muted }]}
-          />
-          <Pressable accessibilityRole="button" accessibilityLabel="Remove screenshot" onPress={() => setScreenshotUri(null)} hitSlop={8}>
-            <Text style={{ color: colors.accent, fontFamily }}>Remove screenshot</Text>
-          </Pressable>
-        </View>
+    <Dialog theme={theme} onClose={onClose}>
+      {step.kind === "write" ? (
+        <>
+          <Well theme={theme} title={BUG_TITLE} onClose={onClose}>
+            <Field theme={theme} label="What went wrong" value={text} onChangeText={setText} minHeight={BUG_FIELD_MIN_HEIGHT} />
+            {screenshotUri ? <Thumbnail theme={theme} uri={screenshotUri} onRemove={() => setScreenshotUri(null)} /> : null}
+          </Well>
+          <Footer>
+            <Action theme={theme} tone="cancel" label="Cancel" onPress={onClose} />
+            <Action theme={theme} tone="submit" label="Send" disabled={sending || text.trim().length === 0} onPress={() => void send()} />
+          </Footer>
+        </>
       ) : null}
-      <SectionLabel theme={theme}>{`App ${appVersion()} · ${osName()}`}</SectionLabel>
-      <Field theme={theme} label="What went wrong" value={text} onChangeText={setText} placeholder="What happened, and what did you expect?" />
-      <FailureLine theme={theme} failure={failure} />
-      <PrimaryButton theme={theme} label="Send" disabled={sending || text.trim().length === 0} onPress={() => void send()} />
-    </Sheet>
+      {step.kind === "failed" ? (
+        <FailedStep
+          theme={theme}
+          failure={step.failure}
+          busy={sending}
+          onClose={onClose}
+          onBack={() => setStep({ kind: "write" })}
+          onRetry={() => void send()}
+        />
+      ) : null}
+      {step.kind === "sent" ? (
+        <>
+          <Well theme={theme} title={BUG_SENT_TITLE}>
+            <BoardLink theme={theme} link={step.link} />
+          </Well>
+          <Footer>
+            <Action theme={theme} tone="submit" label="Done" onPress={onClose} />
+          </Footer>
+        </>
+      ) : null}
+      {step.kind === "held" ? <HeldStep theme={theme} onClose={onClose} /> : null}
+    </Dialog>
+  );
+}
+
+function Thumbnail({ theme, uri, onRemove }: { theme: ResolvedTheme; uri: string; onRemove: () => void }) {
+  const { colors } = theme;
+  return (
+    <View style={styles.thumbnail}>
+      <Image accessibilityLabel="Screenshot" source={{ uri }} resizeMode="cover" style={[styles.image, { borderColor: colors.muted }]} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Remove screenshot"
+        onPress={onRemove}
+        hitSlop={13}
+        style={[styles.remove, { backgroundColor: colors.text, borderColor: colors.background }]}
+      >
+        <Text style={[styles.removeGlyph, { color: colors.background }]}>✕</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screenshotRow: { flexDirection: "row", alignItems: "center", gap: 16 },
-  screenshot: { width: 96, height: 192, borderWidth: StyleSheet.hairlineWidth },
+  thumbnail: { alignSelf: "flex-start", paddingTop: REMOVE_SIZE / 2, paddingRight: REMOVE_SIZE / 2 },
+  image: { width: THUMBNAIL_WIDTH, height: THUMBNAIL_HEIGHT, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  remove: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: REMOVE_SIZE,
+    height: REMOVE_SIZE,
+    borderRadius: REMOVE_SIZE / 2,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeGlyph: { fontSize: 10, fontWeight: "700" },
 });

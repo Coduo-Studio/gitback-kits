@@ -1,6 +1,6 @@
 import { useGitback } from "@gitback/expo";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View, useColorScheme } from "react-native";
 
 type SettingsScreenProps = {
   onBack: () => void;
@@ -8,19 +8,29 @@ type SettingsScreenProps = {
   onShakeToReportChange: (on: boolean) => void;
 };
 
+const PALETTE = {
+  light: { screen: "#f2f2f7", group: "#ffffff", text: "#000000", separator: "#c6c6c8", pressed: "#e5e5ea", chevron: "#c7c7cc" },
+  dark: { screen: "#000000", group: "#1c1c1e", text: "#ffffff", separator: "#38383a", pressed: "#2c2c2e", chevron: "#5a5a5e" },
+} as const;
+
+type Palette = (typeof PALETTE)[keyof typeof PALETTE];
+
+export const usePalette = (): Palette => PALETTE[useColorScheme() === "dark" ? "dark" : "light"];
+
 export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }: SettingsScreenProps) {
   const { openFeedback, openBugReport } = useGitback();
+  const palette = usePalette();
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: palette.screen }]}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12}>
           <Text style={styles.back}>Back</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
           Settings
         </Text>
       </View>
-      <View style={styles.group}>
+      <View style={[styles.group, { backgroundColor: palette.group }]}>
         <Row label="Send feedback" onPress={openFeedback} />
         <Row label="Report a bug" onPress={() => void openBugReport()} />
         <Row label="Shake to report a bug">
@@ -34,26 +44,28 @@ export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }:
 }
 
 function Row({ label, onPress, children }: { label: string; onPress?: () => void; children?: ReactNode }) {
+  const palette = usePalette();
+  const row = [styles.row, { borderBottomColor: palette.separator }];
   const content = (
     <>
-      <Text style={styles.rowLabel}>{label}</Text>
-      {children ?? <Text style={styles.chevron}>›</Text>}
+      <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
+      {children ?? <Text style={[styles.chevron, { color: palette.chevron }]}>›</Text>}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  if (!onPress) return <View style={row}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [row, pressed && { backgroundColor: palette.pressed }]}>
       {content}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f2f2f7", paddingTop: 64 },
+  screen: { flex: 1, paddingTop: 64 },
   header: { paddingHorizontal: 16, gap: 8, marginBottom: 16 },
   back: { fontSize: 17, color: "#007aff" },
   title: { fontSize: 34, fontWeight: "700" },
-  group: { marginHorizontal: 16, borderRadius: 10, backgroundColor: "#fff", overflow: "hidden" },
+  group: { marginHorizontal: 16, borderRadius: 10, overflow: "hidden" },
   row: {
     minHeight: 48,
     paddingHorizontal: 16,
@@ -61,9 +73,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#c6c6c8",
   },
-  pressed: { backgroundColor: "#e5e5ea" },
   rowLabel: { fontSize: 17 },
-  chevron: { fontSize: 22, color: "#c7c7cc" },
+  chevron: { fontSize: 22 },
 });

@@ -2,7 +2,7 @@ import { GitbackProvider, useShakeToReport } from "@gitback/expo";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SettingsScreen } from "./SettingsScreen";
+import { SettingsScreen, usePalette } from "./SettingsScreen";
 
 const GITBACK_KEY = process.env.EXPO_PUBLIC_GITBACK_KEY;
 const GITBACK_BASE_URL = process.env.EXPO_PUBLIC_GITBACK_BASE_URL;
@@ -29,12 +29,13 @@ function Example() {
   const [shakeToReport, setShakeToReport] = useState(false);
   useShakeToReport(shakeToReport);
 
+  const palette = usePalette();
   if (screen === "settings") {
     return <SettingsScreen onBack={() => setScreen("home")} shakeToReport={shakeToReport} onShakeToReportChange={setShakeToReport} />;
   }
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Gitback kits example</Text>
+    <View style={[styles.container, { backgroundColor: palette.screen }]}>
+      <Text style={[styles.title, { color: palette.text }]}>Gitback kits example</Text>
       <Pressable accessibilityRole="button" onPress={() => setScreen("settings")} style={styles.button}>
         <Text style={styles.buttonLabel}>Settings</Text>
       </Pressable>

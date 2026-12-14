@@ -1,11 +1,12 @@
 import { createGitbackClient, INSTALL_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from "@gitback/core";
-import { render, renderHook, screen } from "@testing-library/react-native";
+import { fireEvent, render, renderHook, screen, within } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
 import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { useColorScheme } from "react-native";
 import { GitbackProvider, useGitback } from "..";
 import { secureStoreStorage } from "../storage";
 import { FAILURE_LINES, failureOf } from "../failures";
+import { FEEDBACK_TITLE } from "../FeedbackSheet";
 import { SYSTEM_COLORS } from "../theme";
 import { PRIMARY_BUTTON_TEST_ID } from "../ui";
 import { openBugReport, openFeedback } from "../../test/render-kit";
@@ -32,28 +33,38 @@ beforeEach(() => {
 
 const brand = { colors: { background: "#fdf6e3", text: "#073642", accent: "#d33682", muted: "#93a1a1" }, fontFamily: "Inter-Medium", radius: 4 };
 
-async function expectBrandOnPrimaryButton() {
+function expectBrandOnPrimaryButton() {
   const primary = screen.getByTestId(PRIMARY_BUTTON_TEST_ID);
   expect(primary).toHaveStyle({ backgroundColor: "#d33682", borderRadius: 4 });
-  expect(primary.children[0]).toHaveStyle({ fontFamily: "Inter-Medium", color: "#fdf6e3" });
+  expect(within(primary).getByText("Send")).toHaveStyle({ fontFamily: "Inter-Medium", color: "#fdf6e3" });
 }
 
 test("KIT-03 the Feedback sheet takes my app's theme on its primary button", async () => {
   await openFeedback(brand);
-  await expectBrandOnPrimaryButton();
+  await fireEvent.changeText(screen.getByLabelText("Your feedback"), "Dark mode");
+  expectBrandOnPrimaryButton();
 });
 
 test("KIT-03 the Report a bug sheet takes my app's theme on its primary button", async () => {
   await openBugReport(brand);
-  await expectBrandOnPrimaryButton();
+  await fireEvent.changeText(screen.getByLabelText("What went wrong"), "Crash on launch");
+  expectBrandOnPrimaryButton();
+});
+
+test("KIT-03 an empty dialog's Send drops the fill instead of dimming it", async () => {
+  await openFeedback(brand);
+  const primary = screen.getByTestId(PRIMARY_BUTTON_TEST_ID);
+  expect(primary).not.toHaveStyle({ backgroundColor: "#d33682" });
+  expect(primary).not.toHaveStyle({ opacity: 0.5 });
 });
 
 test("KIT-03 missing theme values follow the system colour scheme", async () => {
   jest.mocked(useColorScheme).mockReturnValue("dark");
   await openFeedback({ colors: { accent: "#d33682" } });
+  await fireEvent.changeText(screen.getByLabelText("Your feedback"), "Dark mode");
 
   expect(screen.getByTestId(PRIMARY_BUTTON_TEST_ID)).toHaveStyle({ backgroundColor: "#d33682" });
-  expect(screen.getByRole("header", { name: "Feedback" })).toHaveStyle({ color: SYSTEM_COLORS.dark.text });
+  expect(screen.getByRole("header", { name: FEEDBACK_TITLE })).toHaveStyle({ color: SYSTEM_COLORS.dark.text });
 });
 
 test("the provider builds one core client with my key, base URL and the secure store", async () => {

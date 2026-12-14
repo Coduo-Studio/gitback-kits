@@ -1,81 +1,104 @@
 import type { FeedbackMatch as Match, GitbackClient } from "@gitback/core";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BoardLink } from "./BoardLink";
 import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import type { ResolvedTheme } from "./theme";
-import { FailureLine, Field, PrimaryButton, SectionLabel, Sheet } from "./ui";
+import { Action, Dialog, FailedStep, FailureLine, Field, Footer, HeldStep, Well } from "./ui";
 
-export const SEARCH_PAUSE_MS = 400;
-export const MIN_SEARCH_LENGTH = 3;
+export const FEEDBACK_TITLE = "What would make this better?";
+export const ASKED_ALREADY_TITLE = "Someone asked this already";
+export const POSTED_TITLE = "Posted";
+export const MAX_QUERY_LENGTH = 500;
+export const MAX_TITLE_LENGTH = 200;
+const MATCH_LIST_MAX_HEIGHT = 280;
+
+type Step =
+  | { kind: "write" }
+  | { kind: "asked"; matches: Match[] }
+  | { kind: "failed"; failure: FailureKind; retry: "send" | "post" }
+  | { kind: "posted"; title: string; link?: string }
+  | { kind: "held" };
+
+const ELLIPSIS = "…";
+
+function clippedTitle(line: string) {
+  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length);
+  const lastSpace = room.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`;
+}
 
 function titleAndBody(text: string) {
-  const [title = "", ...rest] = text.trim().split("\n");
+  const whole = text.trim();
+  const [firstLine = "", ...rest] = whole.split("\n");
+  const title = firstLine.trim();
+  if (title.length > MAX_TITLE_LENGTH) return { title: clippedTitle(title), body: whole };
   const body = rest.join("\n").trim();
-  return body ? { title: title.trim(), body } : { title: title.trim() };
+  return body ? { title, body } : { title };
 }
 
 const totalVotes = (match: Match) => match.votes.web + match.votes.app;
 
 export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClient; theme: ResolvedTheme; onClose: () => void }) {
   const [text, setText] = useState("");
-  const [matches, setMatches] = useState<Match[]>([]);
+  const [step, setStep] = useState<Step>({ kind: "write" });
   const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
+  const [voteFailure, setVoteFailure] = useState<FailureKind | null>(null);
   const [postsOnly, setPostsOnly] = useState(false);
-  const [failure, setFailure] = useState<FailureKind | null>(null);
-  const [posting, setPosting] = useState(false);
-  const [posted, setPosted] = useState<{ title: string; link?: string } | null>(null);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latestQuery = useRef("");
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => () => clearTimeout(searchTimer.current), []);
-
-  const search = async (q: string) => {
-    const result = await client["feedback-matches"]({ q });
-    if (latestQuery.current !== q) return;
-    if (result.ok) {
-      setMatches(result.data.matches);
+  const post = async () => {
+    setBusy(true);
+    const input = titleAndBody(text);
+    const result = await client.feedback(input);
+    setBusy(false);
+    if (!result.ok) {
+      setStep({ kind: "failed", failure: failureOf(result.error), retry: "post" });
       return;
     }
-    if (result.error.kind === "unpublished") {
-      enterPostsOnly();
-      return;
-    }
-    setFailure(failureOf(result.error));
+    const statusFailure = failureOfStatus(result.data.status);
+    if (statusFailure === "held-for-review") setStep({ kind: "held" });
+    else if (statusFailure) setStep({ kind: "failed", failure: statusFailure, retry: "post" });
+    else setStep({ kind: "posted", title: input.title, link: result.data.link });
   };
 
-  const enterPostsOnly = () => {
-    setPostsOnly(true);
-    setMatches([]);
-  };
-
-  const changeText = (next: string) => {
-    setText(next);
-    setFailure(null);
-    clearTimeout(searchTimer.current);
-    const q = next.trim();
-    latestQuery.current = q;
-    if (postsOnly || q.length < MIN_SEARCH_LENGTH) {
-      setMatches([]);
+  const send = async () => {
+    if (postsOnly) return post();
+    setBusy(true);
+    const result = await client["feedback-matches"]({ q: text.trim().slice(0, MAX_QUERY_LENGTH) });
+    if (!result.ok && result.error.kind === "unpublished") {
+      setPostsOnly(true);
+      return post();
+    }
+    if (!result.ok) {
+      setBusy(false);
+      setStep({ kind: "failed", failure: failureOf(result.error), retry: "send" });
       return;
     }
-    searchTimer.current = setTimeout(() => void search(q), SEARCH_PAUSE_MS);
+    if (result.data.matches.length === 0) return post();
+    setBusy(false);
+    setVoted(new Set());
+    setVoteFailure(null);
+    setStep({ kind: "asked", matches: result.data.matches });
   };
 
   const toggleVote = async (match: Match) => {
-    setFailure(null);
+    setVoteFailure(null);
     const vote = voted.has(match.id) ? client["votes-delete"] : client["votes-post"];
     const result = await vote({ subjectId: match.id });
     if (!result.ok && result.error.kind === "unpublished") {
-      enterPostsOnly();
+      setPostsOnly(true);
+      setStep({ kind: "write" });
       return;
     }
     if (!result.ok) {
-      setFailure(failureOf(result.error));
+      setVoteFailure(failureOf(result.error));
       return;
     }
     const { subjectId, votes, voted: isVoted } = result.data;
-    setMatches((current) => current.map((item) => (item.id === subjectId ? { ...item, votes } : item)));
+    setStep((current) =>
+      current.kind === "asked" ? { ...current, matches: current.matches.map((item) => (item.id === subjectId ? { ...item, votes } : item)) } : current,
+    );
     setVoted((current) => {
       const next = new Set(current);
       if (isVoted) next.add(subjectId);
@@ -84,81 +107,93 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
     });
   };
 
-  const post = async () => {
-    setFailure(null);
-    setPosting(true);
-    const input = titleAndBody(text);
-    const result = await client.feedback(input);
-    setPosting(false);
-    if (!result.ok) {
-      setFailure(failureOf(result.error));
-      return;
-    }
-    const held = failureOfStatus(result.data.status);
-    if (held) {
-      setFailure(held);
-      return;
-    }
-    setPosted({ title: input.title, link: result.data.link });
-  };
-
-  const { colors, fontFamily, radius } = theme;
-  const label = { color: colors.text, fontFamily };
-
-  if (posted) {
-    return (
-      <Sheet title="Feedback" theme={theme} onClose={onClose}>
-        <SectionLabel theme={theme}>Posted</SectionLabel>
-        <View style={[styles.row, { borderColor: colors.muted, borderRadius: radius }]}>
-          <Text style={[styles.matchTitle, label]}>{posted.title}</Text>
-        </View>
-        <Text style={{ color: colors.muted, fontFamily }}>Thanks. Your feedback is on the Board.</Text>
-        <BoardLink theme={theme} link={posted.link} />
-        <PrimaryButton theme={theme} label="Done" disabled={false} onPress={onClose} />
-      </Sheet>
-    );
-  }
+  const backToText = () => setStep({ kind: "write" });
 
   return (
-    <Sheet title="Feedback" theme={theme} onClose={onClose}>
-      <Field theme={theme} label="Your feedback" value={text} onChangeText={changeText} placeholder="What would make this better?" />
-      {!postsOnly && matches.length > 0 ? (
-        <View style={styles.list}>
-          <SectionLabel theme={theme}>Already asked</SectionLabel>
-          {matches.map((match) => {
-            const isVoted = voted.has(match.id);
-            const count = totalVotes(match);
-            return (
-              <View key={match.id} style={[styles.row, { borderColor: colors.muted, borderRadius: radius }]}>
-                <Text style={[styles.matchTitle, label]}>{match.title}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${isVoted ? "Take back Vote on" : "Vote on"} ${match.title}`}
-                  accessibilityState={{ selected: isVoted }}
-                  onPress={() => void toggleVote(match)}
-                  style={[
-                    styles.vote,
-                    { borderColor: colors.accent, borderRadius: radius, backgroundColor: isVoted ? colors.accent : "transparent" },
-                  ]}
-                >
-                  <Text style={{ color: isVoted ? colors.background : colors.accent, fontFamily }}>
-                    {`${isVoted ? "Voted" : "Vote"} ${count}`}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
+    <Dialog theme={theme} onClose={onClose}>
+      {step.kind === "write" ? (
+        <>
+          <Well theme={theme} title={FEEDBACK_TITLE} onClose={onClose}>
+            <Field theme={theme} label="Your feedback" value={text} onChangeText={setText} />
+          </Well>
+          <Footer>
+            <Action theme={theme} tone="cancel" label="Cancel" onPress={onClose} />
+            <Action theme={theme} tone="submit" label="Send" disabled={busy || text.trim().length === 0} onPress={() => void send()} />
+          </Footer>
+        </>
       ) : null}
-      <FailureLine theme={theme} failure={failure} />
-      <PrimaryButton theme={theme} label="Post as new" disabled={posting || text.trim().length === 0} onPress={() => void post()} />
-    </Sheet>
+      {step.kind === "asked" ? (
+        <>
+          <Well theme={theme} title={ASKED_ALREADY_TITLE} onClose={onClose}>
+            <ScrollView style={{ maxHeight: MATCH_LIST_MAX_HEIGHT }} contentContainerStyle={styles.list}>
+              {step.matches.map((match) => (
+                <MatchRow key={match.id} theme={theme} match={match} isVoted={voted.has(match.id)} onVote={() => void toggleVote(match)} />
+              ))}
+            </ScrollView>
+            <FailureLine theme={theme} failure={voteFailure} />
+          </Well>
+          <Footer>
+            <Action theme={theme} tone="cancel" label="Back" onPress={backToText} />
+            {voted.size > 0 ? (
+              <Action theme={theme} tone="submit" label="Done" onPress={onClose} />
+            ) : (
+              <Action theme={theme} tone="submit" label="Post mine anyway" disabled={busy} onPress={() => void post()} />
+            )}
+          </Footer>
+        </>
+      ) : null}
+      {step.kind === "failed" ? (
+        <FailedStep
+          theme={theme}
+          failure={step.failure}
+          busy={busy}
+          onClose={onClose}
+          onBack={backToText}
+          onRetry={() => void (step.retry === "post" ? post() : send())}
+        />
+      ) : null}
+      {step.kind === "posted" ? (
+        <>
+          <Well theme={theme} title={POSTED_TITLE}>
+            <Text style={[styles.postedTitle, { color: theme.colors.text, fontFamily: theme.fontFamily }]}>{step.title}</Text>
+            <BoardLink theme={theme} link={step.link} />
+          </Well>
+          <Footer>
+            <Action theme={theme} tone="submit" label="Done" onPress={onClose} />
+          </Footer>
+        </>
+      ) : null}
+      {step.kind === "held" ? <HeldStep theme={theme} onClose={onClose} /> : null}
+    </Dialog>
+  );
+}
+
+function MatchRow({ theme, match, isVoted, onVote }: { theme: ResolvedTheme; match: Match; isVoted: boolean; onVote: () => void }) {
+  const { colors, fontFamily, radius } = theme;
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.matchTitle, { color: colors.text, fontFamily }]}>{match.title}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${isVoted ? "Take back Vote on" : "Vote on"} ${match.title}`}
+        accessibilityState={{ selected: isVoted }}
+        onPress={onVote}
+        hitSlop={8}
+        style={[styles.vote, { borderColor: colors.accent, borderRadius: radius, backgroundColor: isVoted ? colors.accent : "transparent" }]}
+      >
+        <Text style={[styles.voteLabel, { color: isVoted ? colors.background : colors.accent, fontFamily }]}>
+          {`${isVoted ? "Voted" : "Vote"} ${totalVotes(match)}`}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderWidth: StyleSheet.hairlineWidth },
-  matchTitle: { flex: 1, fontSize: 15 },
-  vote: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
+  list: { gap: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  matchTitle: { flex: 1, fontSize: 17, lineHeight: 22 },
+  vote: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, minWidth: 76, alignItems: "center" },
+  voteLabel: { fontSize: 15, fontWeight: "600" },
+  postedTitle: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
 });
