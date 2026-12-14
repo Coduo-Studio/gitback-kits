@@ -26,9 +26,9 @@ type ErrorStatus<Op extends OperationId> = Exclude<keyof Responses<Op>, SuccessS
 
 export const ERROR_KIND_BY_STATUS = {
   bugs: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped" },
-  "feedback-matches": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "not-found" },
+  "feedback-matches": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "feedback-off" },
   feedback: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 429: "capped" },
-  roadmap: { 401: "unauthorized", 403: "unpublished", 404: "not-found" },
+  roadmap: { 401: "unauthorized", 403: "unpublished", 404: "roadmap-off" },
   "votes-post": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
   "votes-delete": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
 } as const satisfies { [Op in OperationId]: Record<ErrorStatus<Op>, string> };
@@ -39,7 +39,8 @@ export type ErrorKind<Op extends OperationId> = Op extends OperationId ? KindByS
 export type GitbackError<Op extends OperationId> =
   | { kind: ErrorKind<Op>; status: number; message: string }
   | { kind: "server"; status: number; message: string }
-  | { kind: "network"; status: null; message: string };
+  | { kind: "network"; status: null; message: string }
+  | { kind: "storage"; status: null; message: string };
 
 export type GitbackErrorKind = GitbackError<OperationId>["kind"];
 
@@ -86,6 +87,22 @@ async function settle<Op extends OperationId>(operationId: Op, request: () => Pr
   return { ok: false, error: { kind, status: response.status, message } };
 }
 
+type Identity = { installId: string; userId?: string };
+
+async function settleIdentified<Op extends OperationId>(
+  operationId: Op,
+  identity: () => Promise<Identity>,
+  request: (identity: Identity) => Promise<Settled>,
+): Promise<GitbackResult<Op>> {
+  let who: Identity;
+  try {
+    who = await identity();
+  } catch (cause) {
+    return { ok: false, error: { kind: "storage", status: null, message: String(cause) } };
+  }
+  return settle(operationId, () => request(who));
+}
+
 function serverUrl(baseUrl: string): string {
   const trimmed = baseUrl.replace(/\/+$/, "");
   return trimmed.endsWith(API_PREFIX) ? trimmed.slice(0, -API_PREFIX.length) : trimmed;
@@ -121,28 +138,26 @@ export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage }
     return installIdPromise;
   };
 
+  const identity = async (): Promise<Identity> => {
+    const [id, userId] = await Promise.all([installId(), storage.get(USER_ID_STORAGE_KEY)]);
+    return userId ? { installId: id, userId } : { installId: id };
+  };
+
   const operations = {
-    bugs: async ({ screenshot, ...fields }: BugInput) => {
-      const body = { ...fields, installId: await installId(), ...(screenshot ? { screenshot } : {}) };
-      return settle("bugs", () =>
-        api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => bugForm(body) }),
-      );
-    },
+    bugs: ({ screenshot, ...fields }: BugInput) =>
+      settleIdentified("bugs", identity, (who) => {
+        const body = { ...fields, ...who, ...(screenshot ? { screenshot } : {}) };
+        return api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => bugForm(body) });
+      }),
     "feedback-matches": ({ q }: MatchesInput) =>
       settle("feedback-matches", () => api.GET("/api/v1/feedback/matches", { params: { query: { q } } })),
-    feedback: async (input: FeedbackInput) => {
-      const body = { ...input, installId: await installId() };
-      return settle("feedback", () => api.POST("/api/v1/feedback", { body }));
-    },
+    feedback: (input: FeedbackInput) =>
+      settleIdentified("feedback", identity, (who) => api.POST("/api/v1/feedback", { body: { ...input, ...who } })),
     roadmap: () => settle("roadmap", () => api.GET("/api/v1/roadmap")),
-    "votes-post": async ({ subjectId }: VoteInput) => {
-      const body = { subjectId, installId: await installId() };
-      return settle("votes-post", () => api.POST("/api/v1/votes", { body }));
-    },
-    "votes-delete": async ({ subjectId }: VoteInput) => {
-      const body = { subjectId, installId: await installId() };
-      return settle("votes-delete", () => api.DELETE("/api/v1/votes", { body }));
-    },
+    "votes-post": ({ subjectId }: VoteInput) =>
+      settleIdentified("votes-post", identity, (who) => api.POST("/api/v1/votes", { body: { subjectId, ...who } })),
+    "votes-delete": ({ subjectId }: VoteInput) =>
+      settleIdentified("votes-delete", identity, (who) => api.DELETE("/api/v1/votes", { body: { subjectId, ...who } })),
   } satisfies { [Op in OperationId]: (input: never) => Promise<GitbackResult<Op>> };
 
   return {

@@ -81,6 +81,64 @@ describe("createGitbackClient", () => {
     expect(await client.installId()).toBe(installId);
   });
 
+  test("KIT-01 after identify, POST feedback, bugs and votes send the user id beside the install id, and not before", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const saved = (status: number, data: Record<string, unknown>) => HttpResponse.json(data, { status });
+    server.use(
+      http.post(`${FAKE_ORIGIN}/api/v1/feedback`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return saved(201, { id: "D_1", status: "written" });
+      }),
+      http.post(`${FAKE_ORIGIN}/api/v1/bugs`, async ({ request }) => {
+        bodies.push(Object.fromEntries(await request.formData()));
+        return saved(201, { id: "I_1", status: "written" });
+      }),
+      http.post(`${FAKE_ORIGIN}/api/v1/votes`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return saved(200, { subjectId: "D_1", voted: true, votes: { web: 0, app: 1 } });
+      }),
+    );
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() });
+    const sendAll = async () => {
+      await client.feedback({ title: "Hi" });
+      await client.bugs({ text: "Crash", appVersion: "1.0", os: "iOS 26" });
+      await client["votes-post"]({ subjectId: "D_1" });
+    };
+    const installId = await client.installId();
+
+    await sendAll();
+    expect(bodies).toHaveLength(3);
+    for (const body of bodies.splice(0)) {
+      expect(body.installId).toBe(installId);
+      expect(body).not.toHaveProperty("userId");
+    }
+
+    await client.identify("user-7");
+    await sendAll();
+    expect(bodies).toHaveLength(3);
+    for (const body of bodies) expect(body).toMatchObject({ installId, userId: "user-7" });
+  });
+
+  test("a storage failure while reading the install id comes back as a storage result, not a throw", async () => {
+    const broken = { get: async () => Promise.reject(new Error("Keychain locked")), set: async () => undefined };
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: broken });
+    const storageFailure = { ok: false, error: { kind: "storage", status: null, message: "Error: Keychain locked" } };
+    expect(await client.feedback({ title: "Hi" })).toEqual(storageFailure);
+    expect(await client.bugs({ text: "Crash", appVersion: "1.0", os: "iOS 26" })).toEqual(storageFailure);
+    expect(await client["votes-post"]({ subjectId: "D_1" })).toEqual(storageFailure);
+    expect(await client["votes-delete"]({ subjectId: "D_1" })).toEqual(storageFailure);
+  });
+
+  test("a 404 names the Module that is off: feedback-off on matches, roadmap-off on the Roadmap", async () => {
+    server.use(
+      http.get(`${FAKE_ORIGIN}/api/v1/feedback/matches`, () => HttpResponse.json({ error: "Off" }, { status: 404 })),
+      http.get(`${FAKE_ORIGIN}/api/v1/roadmap`, () => HttpResponse.json({ error: "Off" }, { status: 404 })),
+    );
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() });
+    expect(await client["feedback-matches"]({ q: "dark" })).toMatchObject({ ok: false, error: { kind: "feedback-off", status: 404 } });
+    expect(await client.roadmap()).toMatchObject({ ok: false, error: { kind: "roadmap-off", status: 404 } });
+  });
+
   test("answers network when the request cannot be made", async () => {
     server.use(http.get(`${FAKE_ORIGIN}/api/v1/roadmap`, () => HttpResponse.error()));
     const result = await createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() }).roadmap();
