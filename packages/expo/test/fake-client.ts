@@ -8,6 +8,8 @@ function wordsOf(text: string): string[] {
   return text.toLowerCase().split(/\W+/).filter((word) => word.length > 2);
 }
 
+export const itemLink = (id: string) => `https://gitback.us/acme/app/feedback/${id}`;
+
 export function createFakeClient() {
   const board = {
     published: true,
@@ -45,7 +47,7 @@ export function createFakeClient() {
       board.posts.push(input);
       const id = `D_${board.posts.length}`;
       board.items.push({ id, number: board.posts.length, title: input.title, votes: { web: 0, app: 0 } });
-      return { ok: true, data: { id, status: board.nextStatus } };
+      return { ok: true, data: { id, status: board.nextStatus, ...(board.nextStatus === "written" ? { link: itemLink(id) } : {}) } };
     },
     "feedback-matches": async ({ q }) => {
       board.searches.push(q);
@@ -63,7 +65,8 @@ export function createFakeClient() {
       const failure = failed("bugs");
       if (failure) return failure;
       board.bugs.push(input);
-      return { ok: true, data: { id: `I_${board.bugs.length}`, status: board.nextStatus } };
+      const id = `I_${board.bugs.length}`;
+      return { ok: true, data: { id, status: board.nextStatus, ...(board.nextStatus === "written" ? { link: itemLink(id) } : {}) } };
     },
     installId: async () => "install-1",
     identify: async () => undefined,

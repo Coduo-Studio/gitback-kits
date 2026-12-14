@@ -1,6 +1,8 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { Linking } from "react-native";
 import { FAILURE_LINES } from "../failures";
 import { SEARCH_PAUSE_MS } from "../FeedbackSheet";
+import { itemLink } from "../../test/fake-client";
 import { openFeedback } from "../../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
@@ -16,6 +18,16 @@ test("POST-01 I post feedback and see the new item", async () => {
   expect(await screen.findByText("Posted")).toBeOnTheScreen();
   expect(screen.getByText("Dark mode for the reader")).toBeOnTheScreen();
   expect(board.posts).toEqual([{ title: "Dark mode for the reader", body: "The white page hurts at night." }]);
+});
+
+test("POST-01 the posted view links to the new item on the Board", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  const { user } = await openFeedback();
+  await typeFeedback("Dark mode for the reader");
+  await user.press(screen.getByRole("button", { name: "Post as new" }));
+
+  await user.press(await screen.findByRole("link", { name: "Open on the Board" }));
+  expect(openURL).toHaveBeenCalledWith(itemLink("D_1"));
 });
 
 test("MATCH-01 I type and see matching feedback with its Vote count after a short pause", async () => {
@@ -68,11 +80,12 @@ test("PRIV-01 on a posts-only Board I see no matches and no Vote control, and ca
 
 const postFailures = [
   ["rate limited", { kind: "capped", status: 429, message: "cap" }, FAILURE_LINES["rate-limited"]],
-  ["Board unavailable", { kind: "unauthorized", status: 401, message: "Unknown key" }, FAILURE_LINES["board-unavailable"]],
+  ["the key is wrong", { kind: "unauthorized", status: 401, message: "Unknown key" }, "This app's Gitback key isn't valid."],
   ["network", { kind: "network", status: null, message: "TypeError: Network request failed" }, FAILURE_LINES.network],
+  ["the install id cannot be read", { kind: "storage", status: null, message: "Error: Keychain locked" }, FAILURE_LINES.storage],
 ] as const;
 
-test.each(postFailures)("posting feedback when %s shows one line and keeps the text", async (_name, failure, line) => {
+test.each(postFailures)("POST-01 posting feedback when %s shows one line and keeps the text", async (_name, failure, line) => {
   const { board, user } = await openFeedback();
   board.failures.set("feedback", failure);
   await typeFeedback("Dark mode");
@@ -81,9 +94,22 @@ test.each(postFailures)("posting feedback when %s shows one line and keeps the t
   expect(await screen.findByText(line)).toBeOnTheScreen();
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("Dark mode");
+  expect(screen.getByRole("button", { name: "Post as new" })).toBeEnabled();
 });
 
-test("held for review on a feedback post shows one line and keeps the text", async () => {
+test("VOTE-01 a Vote when the install id cannot be read shows the storage line", async () => {
+  const { board, user } = await openFeedback();
+  board.items.push({ id: "D_9", number: 9, title: "Dark mode please", votes: { web: 0, app: 1 } });
+  await typeFeedback("dark mode");
+  const vote = await screen.findByRole("button", { name: "Vote on Dark mode please" });
+  board.failures.set("votes-post", { kind: "storage", status: null, message: "Error: Keychain locked" });
+  await user.press(vote);
+
+  expect(await screen.findByText(FAILURE_LINES.storage)).toBeOnTheScreen();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+});
+
+test("POST-01 held for review on a feedback post shows one line and keeps the text", async () => {
   const { board, user } = await openFeedback();
   board.nextStatus = "held";
   await typeFeedback("Dark mode");
@@ -94,12 +120,12 @@ test("held for review on a feedback post shows one line and keeps the text", asy
   expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("Dark mode");
 });
 
-test("Module unavailable while searching shows one line and keeps the text", async () => {
+test("MATCH-01 Feedback turned off while searching shows one line and keeps the text", async () => {
   const { board } = await openFeedback();
-  board.failures.set("feedback-matches", { kind: "not-found", status: 404, message: "Feedback Module is off" });
+  board.failures.set("feedback-matches", { kind: "feedback-off", status: 404, message: "Feedback Module is off" });
   await typeFeedback("dark mode");
 
-  expect(await screen.findByText(FAILURE_LINES["module-unavailable"])).toBeOnTheScreen();
+  expect(await screen.findByText(FAILURE_LINES["feedback-off"])).toBeOnTheScreen();
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByLabelText("Your feedback")).toHaveDisplayValue("dark mode");
 });
@@ -139,7 +165,7 @@ test("VOTE-01 a Vote on an item that left the Board says so, not that Feedback i
   await user.press(vote);
 
   expect(await screen.findByText("This item is no longer on the Board.")).toBeOnTheScreen();
-  expect(screen.queryByText(FAILURE_LINES["module-unavailable"])).toBeNull();
+  expect(screen.queryByText(FAILURE_LINES["feedback-off"])).toBeNull();
   expect(screen.getAllByRole("alert")).toHaveLength(1);
 });
 

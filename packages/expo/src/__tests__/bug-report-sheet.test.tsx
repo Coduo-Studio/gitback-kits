@@ -1,7 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import { captureScreen } from "react-native-view-shot";
 import { FAILURE_LINES } from "../failures";
+import { itemLink } from "../../test/fake-client";
 import { openBugReport } from "../../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
@@ -40,6 +41,29 @@ test("BUG-01 I send a bug and it carries the screenshot taken before the sheet o
   ]);
 });
 
+test("BUG-01 the sent view links to the new Issue on the Board", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  const { user } = await openBugReport();
+  await describeBug("The checkout button does nothing");
+  await user.press(screen.getByRole("button", { name: "Send" }));
+
+  await user.press(await screen.findByRole("link", { name: "Open on the Board" }));
+  expect(openURL).toHaveBeenCalledWith(itemLink("I_1"));
+});
+
+test("BUG-01 a screenshot that cannot be read says so, keeps the text and sends nothing", async () => {
+  globalThis.fetch = jest.fn(async () => Promise.reject(new TypeError("file not found")));
+  const { board, user } = await openBugReport();
+  await describeBug("Crash on launch");
+  await user.press(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("The screenshot couldn't be read. Remove it and send again.")).toBeOnTheScreen();
+  expect(screen.queryByText(FAILURE_LINES.network)).toBeNull();
+  expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
+  expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  expect(board.bugs).toEqual([]);
+});
+
 test("KIT-02 I remove the screenshot and the bug is sent without it", async () => {
   const { board, user } = await openBugReport();
   await user.press(screen.getByRole("button", { name: "Remove screenshot" }));
@@ -64,13 +88,14 @@ test("the Report a bug sheet still opens without a screenshot when the capture f
 
 const bugFailures = [
   ["rate limited", { kind: "capped", status: 429, message: "cap" }, FAILURE_LINES["rate-limited"]],
-  ["Board unavailable", { kind: "unauthorized", status: 401, message: "Unknown key" }, FAILURE_LINES["board-unavailable"]],
+  ["the key is wrong", { kind: "unauthorized", status: 401, message: "Unknown key" }, "This app's Gitback key isn't valid."],
+  ["the install id cannot be read", { kind: "storage", status: null, message: "Error: Keychain locked" }, FAILURE_LINES.storage],
   ["network", { kind: "network", status: null, message: "TypeError: Network request failed" }, FAILURE_LINES.network],
   ["the image is too large", { kind: "too-large", status: 413, message: "Screenshot is over 5 MB" }, FAILURE_LINES["image-rejected"]],
   ["the image is not a PNG or JPEG", { kind: "unsupported-type", status: 415, message: "Not a PNG" }, FAILURE_LINES["image-rejected"]],
 ] as const;
 
-test.each(bugFailures)("sending a bug when %s shows one line and keeps the text", async (_name, failure, line) => {
+test.each(bugFailures)("BUG-01 sending a bug when %s shows one line and keeps the text", async (_name, failure, line) => {
   const { board, user } = await openBugReport();
   board.failures.set("bugs", failure);
   await describeBug("Crash on launch");
@@ -81,7 +106,7 @@ test.each(bugFailures)("sending a bug when %s shows one line and keeps the text"
   expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
 });
 
-test("held for review on a bug shows one line and keeps the text", async () => {
+test("BUG-01 held for review on a bug shows one line and keeps the text", async () => {
   const { board, user } = await openBugReport();
   board.nextStatus = "held";
   await describeBug("Crash on launch");

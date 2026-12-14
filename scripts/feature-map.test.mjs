@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 const root = join(import.meta.dirname, "..");
 const mapRow = /^\|\s*([A-Z]+-\d{2})\s*\|/;
 const leadingId = /^([A-Z]+-\d{2})(?=\s|$)/;
-const testName = /\b(?:it|test|journey|serverProvedOnStaging)(?:\.(?:only|skip|todo|skipIf\([^)]*\)|if\([^)]*\)))?\(\s*(['"`])(.*?)\1/g;
+const testName = /\b(?:it|test|journey|serverProvedOnStaging)(?:\.(?:only|skip|todo|each\([^)]*\)|skipIf\([^)]*\)|if\([^)]*\)))?\(\s*(['"`])(.*?)\1/g;
 const testProof = /test: `([^`]+)` › `([^`]+)`/g;
 const planned = /^planned:/;
 const self = "scripts/feature-map.test.mjs";
@@ -76,6 +76,10 @@ test("a row with text after its last pipe is caught", () => {
 
 test("every journey in the feature map that is not planned has a test named with its ID, and every proof exists", () => {
   expect(coverageGaps(rows, testsByFile)).toEqual([]);
+});
+
+test("a test.each name is read like any other test name", () => {
+  expect(testNamesIn('test.each(cases)("AB-01 when %s", () => {}); it.each([1])(`AB-02 x`, () => {});')).toEqual(["AB-01 when %s", "AB-02 x"]);
 });
 
 test("a row with no test fails unless it is planned", () => {

@@ -3,6 +3,7 @@ import { nativeApplicationVersion } from "expo-application";
 import { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { failureOf, failureOfStatus, type FailureKind } from "./failures";
+import { BoardLink } from "./BoardLink";
 import { screenshotBlob } from "./screenshot";
 import type { ResolvedTheme } from "./theme";
 import { FailureLine, Field, PrimaryButton, SectionLabel, Sheet } from "./ui";
@@ -12,9 +13,13 @@ export const UNKNOWN_APP_VERSION = "unknown";
 export const appVersion = () => nativeApplicationVersion ?? UNKNOWN_APP_VERSION;
 export const osName = () => `${Platform.OS} ${Platform.Version}`;
 
-async function bugInput(text: string, screenshotUri: string | null) {
-  const fields = { text: text.trim(), appVersion: appVersion(), os: osName() };
-  return screenshotUri ? { ...fields, screenshot: await screenshotBlob(screenshotUri) } : fields;
+async function readScreenshot(uri: string | null): Promise<{ screenshot?: Blob } | null> {
+  if (!uri) return {};
+  try {
+    return { screenshot: await screenshotBlob(uri) };
+  } catch {
+    return null;
+  }
 }
 
 export function BugReportSheet({
@@ -32,17 +37,18 @@ export function BugReportSheet({
   const [screenshotUri, setScreenshotUri] = useState(capturedUri);
   const [failure, setFailure] = useState<FailureKind | null>(null);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ link?: string } | null>(null);
 
   const send = async () => {
     setFailure(null);
     setSending(true);
-    let result: Awaited<ReturnType<GitbackClient["bugs"]>>;
-    try {
-      result = await client.bugs(await bugInput(text, screenshotUri));
-    } catch {
-      result = { ok: false, error: { kind: "network", status: null, message: "Screenshot could not be read" } };
+    const attachment = await readScreenshot(screenshotUri);
+    if (!attachment) {
+      setSending(false);
+      setFailure("screenshot-unreadable");
+      return;
     }
+    const result = await client.bugs({ text: text.trim(), appVersion: appVersion(), os: osName(), ...attachment });
     setSending(false);
     if (!result.ok) {
       setFailure(failureOf(result.error));
@@ -53,7 +59,7 @@ export function BugReportSheet({
       setFailure(held);
       return;
     }
-    setSent(true);
+    setSent({ link: result.data.link });
   };
 
   const { colors, fontFamily, radius } = theme;
@@ -62,6 +68,7 @@ export function BugReportSheet({
     return (
       <Sheet title="Report a bug" theme={theme} onClose={onClose}>
         <Text style={{ color: colors.text, fontFamily, fontSize: 16 }}>Thanks. Your bug report is sent.</Text>
+        <BoardLink theme={theme} link={sent.link} />
         <PrimaryButton theme={theme} label="Done" disabled={false} onPress={onClose} />
       </Sheet>
     );

@@ -5,6 +5,7 @@ import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { useColorScheme } from "react-native";
 import { GitbackProvider, useGitback } from "..";
 import { secureStoreStorage } from "../storage";
+import { FAILURE_LINES, failureOf } from "../failures";
 import { SYSTEM_COLORS } from "../theme";
 import { PRIMARY_BUTTON_TEST_ID } from "../ui";
 import { openBugReport, openFeedback } from "../../test/render-kit";
@@ -47,7 +48,7 @@ test("KIT-03 the Report a bug sheet takes my app's theme on its primary button",
   await expectBrandOnPrimaryButton();
 });
 
-test("missing theme values follow the system colour scheme", async () => {
+test("KIT-03 missing theme values follow the system colour scheme", async () => {
   jest.mocked(useColorScheme).mockReturnValue("dark");
   await openFeedback({ colors: { accent: "#d33682" } });
 
@@ -71,6 +72,10 @@ test("identify through useGitback stores the user id through the core client", a
 
   await result.current.identify("user-7");
   expect(identify).toHaveBeenCalledWith("user-7");
+});
+
+test("a Roadmap that is off says the Roadmap is off, not Feedback", () => {
+  expect(FAILURE_LINES[failureOf({ kind: "roadmap-off" })]).toBe("The Roadmap is turned off on this Board.");
 });
 
 test("useGitback outside a GitbackProvider throws", async () => {

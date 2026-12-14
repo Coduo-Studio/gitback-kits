@@ -1,6 +1,7 @@
 import type { FeedbackMatch as Match, GitbackClient } from "@gitback/core";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { BoardLink } from "./BoardLink";
 import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import type { ResolvedTheme } from "./theme";
 import { FailureLine, Field, PrimaryButton, SectionLabel, Sheet } from "./ui";
@@ -23,7 +24,7 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
   const [postsOnly, setPostsOnly] = useState(false);
   const [failure, setFailure] = useState<FailureKind | null>(null);
   const [posting, setPosting] = useState(false);
-  const [posted, setPosted] = useState<{ id: string; title: string } | null>(null);
+  const [posted, setPosted] = useState<{ title: string; link?: string } | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latestQuery = useRef("");
 
@@ -98,7 +99,7 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
       setFailure(held);
       return;
     }
-    setPosted({ id: result.data.id, title: input.title });
+    setPosted({ title: input.title, link: result.data.link });
   };
 
   const { colors, fontFamily, radius } = theme;
@@ -112,6 +113,7 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
           <Text style={[styles.matchTitle, label]}>{posted.title}</Text>
         </View>
         <Text style={{ color: colors.muted, fontFamily }}>Thanks. Your feedback is on the Board.</Text>
+        <BoardLink theme={theme} link={posted.link} />
         <PrimaryButton theme={theme} label="Done" disabled={false} onPress={onClose} />
       </Sheet>
     );
