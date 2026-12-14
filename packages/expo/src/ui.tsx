@@ -29,6 +29,7 @@ const TOP_CLEARANCE = 56;
 const SCRIM = "rgba(0, 0, 0, 0.4)";
 const CANCEL_TINT_OPACITY = 0.1;
 const DISABLED_SUBMIT_TINT_OPACITY = 0.04;
+const DISABLED_CANCEL_LABEL_OPACITY = 0.5;
 const KEYBOARD_SHOW = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
 const KEYBOARD_HIDE = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 const DEFAULT_LIFT_MS = 250;
@@ -132,12 +133,14 @@ export function Field({
   label,
   value,
   onChangeText,
+  maxLength,
   minHeight = FIELD_MIN_HEIGHT,
 }: {
   theme: ResolvedTheme;
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  maxLength: number;
   minHeight?: number;
 }) {
   const { colors, fontFamily } = theme;
@@ -146,6 +149,7 @@ export function Field({
       accessibilityLabel={label}
       value={value}
       onChangeText={onChangeText}
+      maxLength={maxLength}
       multiline
       autoFocus
       textAlignVertical="top"
@@ -193,7 +197,7 @@ export function Action({
         style={[
           styles.actionLabel,
           { fontFamily },
-          filled ? { color: colors.background, fontWeight: "600" } : { color: colors.muted, opacity: disabled ? 0.5 : 1 },
+          filled ? { color: colors.background, fontWeight: "600" } : { color: colors.muted, opacity: disabled && tone === "cancel" ? DISABLED_CANCEL_LABEL_OPACITY : 1 },
         ]}
       >
         {label}

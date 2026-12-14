@@ -11,6 +11,7 @@ export const ASKED_ALREADY_TITLE = "Someone asked this already";
 export const POSTED_TITLE = "Posted";
 export const MAX_QUERY_LENGTH = 500;
 export const MAX_TITLE_LENGTH = 200;
+export const FEEDBACK_BODY_MAX_LENGTH = 5000;
 const MATCH_LIST_MAX_HEIGHT = 280;
 
 type Step =
@@ -21,9 +22,10 @@ type Step =
   | { kind: "held" };
 
 const ELLIPSIS = "…";
+const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
 function clippedTitle(line: string) {
-  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length);
+  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).replace(TRAILING_HIGH_SURROGATE, "");
   const lastSpace = room.lastIndexOf(" ");
   return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`;
 }
@@ -46,6 +48,7 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
   const [voteFailure, setVoteFailure] = useState<FailureKind | null>(null);
   const [postsOnly, setPostsOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [voting, setVoting] = useState(false);
 
   const post = async () => {
     setBusy(true);
@@ -77,15 +80,17 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
     }
     if (result.data.matches.length === 0) return post();
     setBusy(false);
-    setVoted(new Set());
     setVoteFailure(null);
     setStep({ kind: "asked", matches: result.data.matches });
   };
 
   const toggleVote = async (match: Match) => {
+    if (voting) return;
+    setVoting(true);
     setVoteFailure(null);
     const vote = voted.has(match.id) ? client["votes-delete"] : client["votes-post"];
     const result = await vote({ subjectId: match.id });
+    setVoting(false);
     if (!result.ok && result.error.kind === "unpublished") {
       setPostsOnly(true);
       setStep({ kind: "write" });
@@ -114,7 +119,7 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
       {step.kind === "write" ? (
         <>
           <Well theme={theme} title={FEEDBACK_TITLE} onClose={onClose}>
-            <Field theme={theme} label="Your feedback" value={text} onChangeText={setText} />
+            <Field theme={theme} label="Your feedback" value={text} onChangeText={setText} maxLength={FEEDBACK_BODY_MAX_LENGTH} />
           </Well>
           <Footer>
             <Action theme={theme} tone="cancel" label="Cancel" onPress={onClose} />
@@ -127,17 +132,17 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
           <Well theme={theme} title={ASKED_ALREADY_TITLE} onClose={onClose}>
             <ScrollView style={{ maxHeight: MATCH_LIST_MAX_HEIGHT }} contentContainerStyle={styles.list}>
               {step.matches.map((match) => (
-                <MatchRow key={match.id} theme={theme} match={match} isVoted={voted.has(match.id)} onVote={() => void toggleVote(match)} />
+                <MatchRow key={match.id} theme={theme} match={match} isVoted={voted.has(match.id)} disabled={voting} onVote={() => void toggleVote(match)} />
               ))}
             </ScrollView>
             <FailureLine theme={theme} failure={voteFailure} />
           </Well>
           <Footer>
-            <Action theme={theme} tone="cancel" label="Back" onPress={backToText} />
+            <Action theme={theme} tone="cancel" label="Back" disabled={voting} onPress={backToText} />
             {voted.size > 0 ? (
-              <Action theme={theme} tone="submit" label="Done" onPress={onClose} />
+              <Action theme={theme} tone="submit" label="Done" disabled={voting} onPress={onClose} />
             ) : (
-              <Action theme={theme} tone="submit" label="Post mine anyway" disabled={busy} onPress={() => void post()} />
+              <Action theme={theme} tone="submit" label="Post mine anyway" disabled={busy || voting} onPress={() => void post()} />
             )}
           </Footer>
         </>
@@ -168,7 +173,19 @@ export function FeedbackSheet({ client, theme, onClose }: { client: GitbackClien
   );
 }
 
-function MatchRow({ theme, match, isVoted, onVote }: { theme: ResolvedTheme; match: Match; isVoted: boolean; onVote: () => void }) {
+function MatchRow({
+  theme,
+  match,
+  isVoted,
+  disabled,
+  onVote,
+}: {
+  theme: ResolvedTheme;
+  match: Match;
+  isVoted: boolean;
+  disabled: boolean;
+  onVote: () => void;
+}) {
   const { colors, fontFamily, radius } = theme;
   return (
     <View style={styles.row}>
@@ -176,7 +193,8 @@ function MatchRow({ theme, match, isVoted, onVote }: { theme: ResolvedTheme; mat
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${isVoted ? "Take back Vote on" : "Vote on"} ${match.title}`}
-        accessibilityState={{ selected: isVoted }}
+        accessibilityState={{ selected: isVoted, disabled }}
+        disabled={disabled}
         onPress={onVote}
         hitSlop={8}
         style={[styles.vote, { borderColor: colors.accent, borderRadius: radius, backgroundColor: isVoted ? colors.accent : "transparent" }]}

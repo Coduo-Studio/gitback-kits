@@ -1,4 +1,5 @@
-import { GitbackProvider, useShakeToReport } from "@gitback/expo";
+import { GitbackProvider } from "@gitback/expo";
+import { useShakeToReport } from "@gitback/expo/shake";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";

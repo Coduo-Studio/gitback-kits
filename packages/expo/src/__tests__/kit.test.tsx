@@ -56,6 +56,7 @@ test("KIT-03 an empty dialog's Send drops the fill instead of dimming it", async
   const primary = screen.getByTestId(PRIMARY_BUTTON_TEST_ID);
   expect(primary).not.toHaveStyle({ backgroundColor: "#d33682" });
   expect(primary).not.toHaveStyle({ opacity: 0.5 });
+  expect(within(primary).getByText("Send")).not.toHaveStyle({ opacity: 0.5 });
 });
 
 test("KIT-03 missing theme values follow the system colour scheme", async () => {

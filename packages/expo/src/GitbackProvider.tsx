@@ -1,5 +1,5 @@
 import { createGitbackClient, type GitbackClient } from "@gitback/core";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { BugReportSheet } from "./BugReportSheet";
 import { FeedbackSheet } from "./FeedbackSheet";
 import { captureScreenshot } from "./screenshot";
@@ -31,19 +31,25 @@ export function GitbackProvider({ publishableKey, baseUrl, theme, children }: Gi
   );
   const resolved = useResolvedTheme(theme);
   const [sheet, setSheet] = useState<OpenSheet>(null);
+  const openSheet = useRef<OpenSheet>(null);
+  const show = (next: OpenSheet) => {
+    openSheet.current = next;
+    setSheet(next);
+  };
 
   const api = useMemo<GitbackApi>(
     () => ({
-      openFeedback: () => setSheet({ kind: "feedback" }),
+      openFeedback: () => show({ kind: "feedback" }),
       openBugReport: async () => {
+        if (openSheet.current) return;
         const screenshotUri = await captureScreenshot();
-        setSheet({ kind: "bug", screenshotUri });
+        show({ kind: "bug", screenshotUri });
       },
       identify: (userId) => client.identify(userId),
     }),
     [client],
   );
-  const close = () => setSheet(null);
+  const close = () => show(null);
 
   return (
     <GitbackContext.Provider value={api}>

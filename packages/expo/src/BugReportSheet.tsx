@@ -11,6 +11,7 @@ import { Action, Dialog, FailedStep, Field, Footer, HeldStep, Well } from "./ui"
 export const UNKNOWN_APP_VERSION = "unknown";
 export const BUG_TITLE = "What went wrong?";
 export const BUG_SENT_TITLE = "Bug report sent";
+export const BUG_TEXT_MAX_LENGTH = 5000;
 
 const THUMBNAIL_WIDTH = 60;
 const THUMBNAIL_HEIGHT = 130;
@@ -72,7 +73,7 @@ export function BugReportSheet({
       {step.kind === "write" ? (
         <>
           <Well theme={theme} title={BUG_TITLE} onClose={onClose}>
-            <Field theme={theme} label="What went wrong" value={text} onChangeText={setText} minHeight={BUG_FIELD_MIN_HEIGHT} />
+            <Field theme={theme} label="What went wrong" value={text} onChangeText={setText} maxLength={BUG_TEXT_MAX_LENGTH} minHeight={BUG_FIELD_MIN_HEIGHT} />
             {screenshotUri ? <Thumbnail theme={theme} uri={screenshotUri} onRemove={() => setScreenshotUri(null)} /> : null}
           </Well>
           <Footer>

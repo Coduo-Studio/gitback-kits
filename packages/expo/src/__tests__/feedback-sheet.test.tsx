@@ -1,7 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { FAILURE_LINES } from "../failures";
-import { ASKED_ALREADY_TITLE, MAX_TITLE_LENGTH } from "../FeedbackSheet";
+import { ASKED_ALREADY_TITLE, FEEDBACK_BODY_MAX_LENGTH, MAX_TITLE_LENGTH } from "../FeedbackSheet";
 import { itemLink } from "../../test/fake-client";
 import { openFeedback } from "../../test/render-kit";
 
@@ -299,4 +299,80 @@ test("Cancel and the close button close the dialog", async () => {
   await press(user, "Send feedback");
   await press(user, "Close");
   expect(screen.queryByLabelText("Your feedback")).toBeNull();
+});
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+test("POST-01 one long word of emoji clips into a title without splitting an emoji", async () => {
+  const { board, user } = await openFeedback();
+  const emoji = "😀".repeat(150);
+  await typeFeedback(emoji);
+  await press(user, "Send");
+
+  expect(await screen.findByText("Posted")).toBeOnTheScreen();
+  const [posted] = board.posts;
+  expect(posted?.title.length).toBeLessThanOrEqual(MAX_TITLE_LENGTH);
+  expect(posted?.title).toMatch(/^(😀)+…$/);
+  expect(posted?.title).not.toMatch(LONE_SURROGATE);
+  expect(posted?.body).toBe(emoji);
+});
+
+test("POST-01 the field stops taking text at the server's body limit", async () => {
+  const { user } = await openFeedback();
+  const field = screen.getByLabelText("Your feedback");
+  await typeFeedback("a".repeat(FEEDBACK_BODY_MAX_LENGTH - 1));
+  await user.type(field, "bcd");
+
+  expect(field).toHaveDisplayValue(`${"a".repeat(FEEDBACK_BODY_MAX_LENGTH - 1)}b`);
+});
+
+test("VOTE-01 Back then Send again keeps the Votes I cast", async () => {
+  const { board, user } = await openFeedback();
+  darkModeAsked(board);
+  await typeFeedback("dark mode");
+  await press(user, "Send");
+  await user.press(await screen.findByRole("button", { name: "Vote on Dark mode please" }));
+  await screen.findByRole("button", { name: "Take back Vote on Dark mode please" });
+  await press(user, "Back");
+  await press(user, "Send");
+
+  const voted = await screen.findByRole("button", { name: "Take back Vote on Dark mode please" });
+  expect(voted).toHaveTextContent("Voted 2");
+  expect(voted).toBeSelected();
+  expect(screen.getByRole("button", { name: "Done" })).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Post mine anyway" })).toBeNull();
+  expect(board.items[0]?.votes.app).toBe(2);
+});
+
+test("VOTE-01 a double tap on Vote sends one request, and Back and Post mine anyway wait for it", async () => {
+  const { board, client, user } = await openFeedback();
+  darkModeAsked(board);
+  await typeFeedback("dark mode");
+  await press(user, "Send");
+  const vote = await screen.findByRole("button", { name: "Vote on Dark mode please" });
+
+  const castVote = client["votes-post"];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const votesPost = jest.fn(async (input: Parameters<typeof castVote>[0]) => {
+    await held;
+    return castVote(input);
+  });
+  client["votes-post"] = votesPost;
+
+  await fireEvent.press(vote);
+  await fireEvent.press(vote);
+  expect(votesPost).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Vote on Dark mode please" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Post mine anyway" })).toBeDisabled();
+
+  await act(async () => release());
+  const voted = await screen.findByRole("button", { name: "Take back Vote on Dark mode please" });
+  expect(voted).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  expect(board.items[0]?.votes.app).toBe(2);
 });

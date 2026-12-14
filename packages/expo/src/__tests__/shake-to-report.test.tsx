@@ -1,8 +1,9 @@
 import { createGitbackClient } from "@gitback/core";
-import { act, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Accelerometer, type AccelerometerMeasurement } from "expo-sensors";
 import { Text } from "react-native";
-import { GitbackProvider, useShakeToReport } from "..";
+import { GitbackProvider } from "..";
+import { useShakeToReport } from "../shake";
 import { createFakeClient } from "../../test/fake-client";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
@@ -80,6 +81,7 @@ test("SHAKE-01 one shake opens Report a bug once, and a later shake opens it aga
 
   await shake(10);
   expect(captureScreen).toHaveBeenCalledTimes(1);
+  await fireEvent.press(await screen.findByRole("button", { name: "Cancel" }));
 
   await shake(20);
   expect(captureScreen).toHaveBeenCalledTimes(2);
@@ -126,4 +128,16 @@ test("SHAKE-01 tilting the phone at rest does not open Report a bug", async () =
   await sample({ x: 0, y: 1, z: 0 }, 10.5);
 
   expect(reportABugSheetShown()).toBe(false);
+});
+
+test("SHAKE-01 a shake while Report a bug is open keeps the dialog and what I typed", async () => {
+  const { captureScreen } = jest.requireMock<{ captureScreen: jest.Mock }>("react-native-view-shot");
+  await renderApp(true);
+  await shake(10);
+  await fireEvent.changeText(await screen.findByLabelText("What went wrong"), "Crash on launch");
+
+  await shake(20);
+
+  expect(captureScreen).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("What went wrong")).toHaveDisplayValue("Crash on launch");
 });
