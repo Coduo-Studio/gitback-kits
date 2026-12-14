@@ -1,6 +1,8 @@
-import { BugReportButton, FeedbackButton, GitbackProvider } from "@gitback/expo";
+import { GitbackProvider, useShakeToReport } from "@gitback/expo";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SettingsScreen } from "./SettingsScreen";
 
 const GITBACK_KEY = process.env.EXPO_PUBLIC_GITBACK_KEY;
 const GITBACK_BASE_URL = process.env.EXPO_PUBLIC_GITBACK_BASE_URL;
@@ -16,17 +18,33 @@ export default function App() {
   }
   return (
     <GitbackProvider publishableKey={GITBACK_KEY} baseUrl={GITBACK_BASE_URL}>
-      <View style={styles.container}>
-        <Text style={styles.title}>Gitback kits example</Text>
-        <FeedbackButton />
-        <BugReportButton />
-        <StatusBar style="auto" />
-      </View>
+      <Example />
+      <StatusBar style="auto" />
     </GitbackProvider>
+  );
+}
+
+function Example() {
+  const [screen, setScreen] = useState<"home" | "settings">("home");
+  const [shakeToReport, setShakeToReport] = useState(false);
+  useShakeToReport(shakeToReport);
+
+  if (screen === "settings") {
+    return <SettingsScreen onBack={() => setScreen("home")} shakeToReport={shakeToReport} onShakeToReportChange={setShakeToReport} />;
+  }
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Gitback kits example</Text>
+      <Pressable accessibilityRole="button" onPress={() => setScreen("settings")} style={styles.button}>
+        <Text style={styles.buttonLabel}>Settings</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   title: { fontSize: 20, fontWeight: "600" },
+  button: { paddingVertical: 12, paddingHorizontal: 16 },
+  buttonLabel: { fontSize: 17, color: "#007aff" },
 });
