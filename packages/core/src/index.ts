@@ -17,6 +17,7 @@ export type GitbackClientOptions = {
   key: string;
   baseUrl?: string;
   storage: GitbackStorage;
+  fetch?: (request: Request) => Promise<Response>;
 };
 
 export type OperationId = keyof operations;
@@ -116,9 +117,10 @@ function bugForm(body: Schemas["BugRequest"] & { screenshot?: Blob }): FormData 
   return form;
 }
 
-export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage }: GitbackClientOptions) {
+export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage, fetch = globalThis.fetch }: GitbackClientOptions) {
   const api = createClient<paths>({
     baseUrl: serverUrl(baseUrl),
+    fetch,
     headers: { Authorization: `Bearer ${key}` },
   });
 

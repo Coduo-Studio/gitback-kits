@@ -42,6 +42,20 @@ describe("createGitbackClient", () => {
     }
   });
 
+  test("sends every request through the fetch I pass in", async () => {
+    const seen: string[] = [];
+    const fetch = async (request: Request) => {
+      seen.push(`${request.method} ${request.url}`);
+      return Response.json({ items: [] });
+    };
+    const client = createGitbackClient({ key: KEY, storage: memoryStorage(), fetch });
+
+    const result = await client.roadmap();
+
+    expect(seen).toEqual(["GET https://gitback.us/api/v1/roadmap"]);
+    expect(result).toEqual({ ok: true, data: { items: [] } });
+  });
+
   test("defaults baseUrl to gitback.us /api/v1 and sends the key as a bearer token", async () => {
     let seen: { url: string; authorization: string | null } | undefined;
     server.use(
