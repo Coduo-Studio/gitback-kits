@@ -7,6 +7,7 @@ In-app feedback kits for [Gitback](https://gitback.us). An app calls Gitback's p
 | `packages/core` | `@gitback/core`: a typed client for `/v1`, the install id, `identify(userId)`. Types come from `spec/openapi.json`. Tests: vitest and msw. |
 | `packages/expo` | `@gitback/expo`: Feedback and Report a bug sheets for Expo apps. Tests: jest-expo and @testing-library/react-native. |
 | `apps/example` | An Expo app that uses `@gitback/expo`, for the simulator and staging run. |
+| `apps/example-web` | A Vite, React and shadcn app with the web Feedback & Bugs and Support dialogs. Tests: vitest in jsdom and @testing-library/react. |
 
 ## Launch status
 
