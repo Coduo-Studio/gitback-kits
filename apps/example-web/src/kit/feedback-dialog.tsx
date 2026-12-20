@@ -1,0 +1,323 @@
+import { useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { CheckIcon, ChevronUpIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import type { GitbackKitClient, KitMatch, KitPost, PostAnswer, PostType } from "./client.ts";
+import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image.ts";
+import { AlertLine, DoneStep, SEND_FAILED_LINE } from "./parts.tsx";
+import { rememberedEmail, rememberEmail } from "./storage.ts";
+
+export type FeedbackDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  client: GitbackKitClient;
+  email?: string;
+  appVersion: string;
+  os: string;
+};
+
+const TYPES: { id: PostType; label: string; placeholder: string; sentTitle: string }[] = [
+  { id: "feature", label: "Feature", placeholder: "What would you like to do?", sentTitle: "Feature request sent" },
+  { id: "bug", label: "Bug", placeholder: "What went wrong?", sentTitle: "Bug report sent" },
+  { id: "feedback", label: "Feedback", placeholder: "What is on your mind?", sentTitle: "Feedback sent" },
+];
+
+const SEND_LINES = {
+  failed: SEND_FAILED_LINE,
+  dropped: "Couldn't send this. Try rewording it.",
+};
+
+type SendError = keyof typeof SEND_LINES;
+type Step = { name: "write" } | { name: "matches"; matches: KitMatch[] } | { name: "sent"; url: string } | { name: "held" };
+
+export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
+        <FeedbackFlow {...flow} close={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { close: () => void };
+
+function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowProps) {
+  const [step, setStep] = useState<Step>({ name: "write" });
+  const [type, setType] = useState<PostType>("feature");
+  const [text, setText] = useState("");
+  const [email, setEmail] = useState(() => rememberedEmail(emailProp));
+  const [image, setImage] = useState<AttachedImage | null>(null);
+  const [imageRefused, setImageRefused] = useState(false);
+  const [sendError, setSendError] = useState<SendError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
+
+  const draft = (): KitPost => ({
+    type,
+    text: text.trim(),
+    ...(email.trim() ? { email: email.trim() } : {}),
+    ...(image ? { image: image.file } : {}),
+    ...(type === "bug" ? { appVersion, os } : {}),
+  });
+
+  const post = async () => {
+    setBusy(true);
+    const answer: PostAnswer = await client.post(draft()).catch(() => ({ kind: "failed" }));
+    setBusy(false);
+    if (answer.kind === "written" || answer.kind === "held") rememberEmail(email);
+    if (answer.kind === "written") setStep({ name: "sent", url: answer.url });
+    else if (answer.kind === "held") setStep({ name: "held" });
+    else {
+      setSendError(answer.kind);
+      setStep({ name: "write" });
+    }
+  };
+
+  const send = async () => {
+    if (sendError === "failed") return post();
+    setBusy(true);
+    const matches = await client.findMatches(text.trim()).catch(() => []);
+    setBusy(false);
+    if (matches.length > 0) setStep({ name: "matches", matches });
+    else await post();
+  };
+
+  const attach = (file: File | undefined) => {
+    if (!file) return;
+    setImageRefused(!canAttach(file));
+    if (!canAttach(file)) return;
+    if (image) URL.revokeObjectURL(image.url);
+    setImage({ file, url: URL.createObjectURL(file) });
+  };
+
+  const removeImage = () => {
+    if (image) URL.revokeObjectURL(image.url);
+    setImage(null);
+  };
+
+  if (step.name === "matches")
+    return <MatchesStep client={client} matches={step.matches} onBack={() => setStep({ name: "write" })} onPost={post} onDone={close} busy={busy} />;
+  if (step.name === "sent") return <DoneStep icon={<CheckIcon />} title={kind.sentTitle} postUrl={step.url} onDone={close} />;
+  if (step.name === "held")
+    return <DoneStep icon={<ClockIcon />} title={kind.sentTitle} line="It will be public once the team approves it." onDone={close} />;
+
+  return (
+    <WriteStep
+      type={type}
+      onType={setType}
+      placeholder={kind.placeholder}
+      text={text}
+      onText={setText}
+      email={email}
+      onEmail={setEmail}
+      image={image}
+      onAttach={attach}
+      onRemoveImage={removeImage}
+      imageRefused={imageRefused}
+      device={type === "bug" ? `v${appVersion} · ${os}` : null}
+      sendError={sendError}
+      busy={busy}
+      onSend={send}
+    />
+  );
+}
+
+type WriteStepProps = {
+  type: PostType;
+  onType: (type: PostType) => void;
+  placeholder: string;
+  text: string;
+  onText: (text: string) => void;
+  email: string;
+  onEmail: (email: string) => void;
+  image: AttachedImage | null;
+  onAttach: (file: File | undefined) => void;
+  onRemoveImage: () => void;
+  imageRefused: boolean;
+  device: string | null;
+  sendError: SendError | null;
+  busy: boolean;
+  onSend: () => void;
+};
+
+function WriteStep(props: WriteStepProps) {
+  const ready = props.text.trim() !== "" && !props.busy;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (ready) props.onSend();
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3.5">
+      <DialogTitle className="text-lg leading-6 font-semibold">Feedback &amp; Bugs</DialogTitle>
+      <div role="group" aria-label="Type" className="flex flex-wrap gap-2">
+        {TYPES.map((t) => (
+          <Button
+            key={t.id}
+            type="button"
+            size="lg"
+            variant={props.type === t.id ? "default" : "outline"}
+            aria-pressed={props.type === t.id}
+            className="rounded-full px-3.5"
+            onClick={() => props.onType(t.id)}
+          >
+            {t.label}
+          </Button>
+        ))}
+      </div>
+      <Composer {...props} />
+      <Input
+        type="email"
+        aria-label="Email for replies, optional"
+        placeholder="Email for replies (optional)"
+        value={props.email}
+        onChange={(event) => props.onEmail(event.target.value)}
+        className="h-10"
+      />
+      {props.sendError && <AlertLine>{SEND_LINES[props.sendError]}</AlertLine>}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="lg" className="h-10 px-4">
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button type="submit" size="lg" className="h-10 px-4" disabled={!ready}>
+          {props.sendError === "failed" ? "Try again" : "Send"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, imageRefused, device }: WriteStepProps) {
+  const [dragging, setDragging] = useState(false);
+  const dragOver = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(true);
+  };
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    onAttach(event.dataTransfer.files[0]);
+  };
+  const paste = (event: ClipboardEvent) => {
+    const file = event.clipboardData.files[0];
+    if (!file) return;
+    event.preventDefault();
+    onAttach(file);
+  };
+  return (
+    <div
+      onDragOver={dragOver}
+      onDragLeave={() => setDragging(false)}
+      onDrop={drop}
+      className="relative rounded-lg border border-input bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+    >
+      <Textarea
+        aria-label="Message"
+        placeholder={placeholder}
+        value={text}
+        onChange={(event) => onText(event.target.value)}
+        onPaste={paste}
+        className="h-30 resize-none border-0 bg-transparent p-3 shadow-none [field-sizing:fixed] focus-visible:ring-0 dark:bg-transparent"
+      />
+      {image && (
+        <div className="relative mx-3 mb-1 h-15 w-22">
+          <img src={image.url} alt="Attached image" className="size-full rounded-md border object-cover" />
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon-xs"
+            aria-label="Remove image"
+            className="absolute -top-2 -right-2 rounded-full border"
+            onClick={onRemoveImage}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-3 py-1 pr-3 pl-1.5">
+        <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <ImageIcon className="size-4" aria-hidden />
+          {image ? "Replace image" : "Add image"}
+          <input
+            type="file"
+            aria-label="Image"
+            accept="image/png,image/jpeg"
+            className="absolute inset-0 w-full cursor-pointer opacity-0"
+            onChange={(event) => {
+              onAttach(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        {device && <span className="text-xs text-muted-foreground">{device}</span>}
+      </div>
+      {imageRefused && <AlertLine className="px-3 pb-2">{IMAGE_REFUSED_LINE}</AlertLine>}
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-lg border-[1.5px] border-dashed border-muted-foreground bg-muted text-sm font-medium">
+          <ImageIcon className="size-4" aria-hidden />
+          Drop image
+        </div>
+      )}
+    </div>
+  );
+}
+
+type MatchesStepProps = {
+  client: GitbackKitClient;
+  matches: KitMatch[];
+  onBack: () => void;
+  onPost: () => void;
+  onDone: () => void;
+  busy: boolean;
+};
+
+function MatchesStep({ client, matches, onBack, onPost, onDone, busy }: MatchesStepProps) {
+  const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
+  const flip = (id: string) =>
+    setVoted((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleVote = async (id: string) => {
+    const wasVoted = voted.has(id);
+    flip(id);
+    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => flip(id));
+  };
+  const anyVote = voted.size > 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <DialogTitle className="text-lg leading-6 font-semibold">Someone asked this already</DialogTitle>
+      <ul className="flex flex-col gap-2">
+        {matches.map((match) => (
+          <li key={match.id} className="flex items-center gap-3 rounded-lg border p-3">
+            <Button
+              type="button"
+              variant={voted.has(match.id) ? "default" : "outline"}
+              aria-label={`Vote on ${match.title}`}
+              aria-pressed={voted.has(match.id)}
+              className="h-13 w-12 flex-col gap-0"
+              onClick={() => toggleVote(match.id)}
+            >
+              <ChevronUpIcon aria-hidden />
+              {match.votes + (voted.has(match.id) ? 1 : 0)}
+            </Button>
+            <span className="text-sm font-medium">{match.title}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" size="lg" className="h-10 px-4" onClick={onBack}>
+          Back
+        </Button>
+        <Button type="button" size="lg" className="h-10 px-4" disabled={busy} onClick={anyVote ? onDone : onPost}>
+          {anyVote ? "Done" : "Send mine anyway"}
+        </Button>
+      </div>
+    </div>
+  );
+}
