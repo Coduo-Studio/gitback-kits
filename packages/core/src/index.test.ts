@@ -7,8 +7,13 @@ import {
   DEFAULT_BASE_URL,
   ERROR_KIND_BY_STATUS,
   INSTALL_ID_STORAGE_KEY,
+  MAX_POST_LENGTH,
+  MAX_QUERY_LENGTH,
+  MAX_SUPPORT_MESSAGE_LENGTH,
+  MAX_TITLE_LENGTH,
   USER_ID_STORAGE_KEY,
   createGitbackClient,
+  titleAndBody,
 } from "./index.ts";
 
 type SpecOperation = { operationId: string; responses: Record<string, unknown> };
@@ -40,6 +45,27 @@ describe("createGitbackClient", () => {
       const documented = Object.keys(responses).filter((status) => Number(status) >= 400);
       expect(Object.keys(ERROR_KIND_BY_STATUS[operationId as keyof typeof ERROR_KIND_BY_STATUS])).toEqual(documented);
     }
+  });
+
+  test("the length limits are the pinned spec's", () => {
+    const { schemas } = (spec as unknown as { components: { schemas: Record<string, { properties: Record<string, { maxLength?: number }> }> } }).components;
+    const limit = (schema: string, field: string) => schemas[schema]?.properties[field]?.maxLength;
+    expect(MAX_TITLE_LENGTH).toBe(limit("FeedbackRequest", "title"));
+    expect(MAX_POST_LENGTH).toBe(limit("FeedbackRequest", "body"));
+    expect(MAX_POST_LENGTH).toBe(limit("BugRequest", "text"));
+    expect(MAX_SUPPORT_MESSAGE_LENGTH).toBe(limit("SupportRequest", "message"));
+    const matches = spec.paths["/api/v1/feedback/matches"]?.get as unknown as { parameters: { schema: { maxLength: number } }[] };
+    expect(MAX_QUERY_LENGTH).toBe(matches.parameters[0]?.schema.maxLength);
+  });
+
+  test("titleAndBody makes the first line the title, and a first line over the limit is clipped with the whole text as the body", () => {
+    expect(titleAndBody("  Export to CSV\n\nFor people outside  ")).toEqual({ title: "Export to CSV", body: "For people outside" });
+    expect(titleAndBody("Export to CSV")).toEqual({ title: "Export to CSV" });
+    const long = "word ".repeat(60).trim();
+    const { title, body } = titleAndBody(long);
+    expect(title.length).toBeLessThanOrEqual(MAX_TITLE_LENGTH);
+    expect(title).toMatch(/word…$/);
+    expect(body).toBe(long);
   });
 
   test("sends every request through the fetch I pass in", async () => {

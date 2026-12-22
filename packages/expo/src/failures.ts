@@ -6,6 +6,7 @@ export type FailureKind =
   | "board-unavailable"
   | "feedback-off"
   | "roadmap-off"
+  | "support-off"
   | "held-for-review"
   | "dropped"
   | "item-gone"
@@ -22,6 +23,7 @@ export const FAILURE_LINES = {
   "board-unavailable": "This Board isn't available right now.",
   "feedback-off": "Feedback is turned off on this Board.",
   "roadmap-off": "The Roadmap is turned off on this Board.",
+  "support-off": "Support is turned off on this Board.",
   "held-for-review": "Thanks. Your post is held for review before it shows on the Board.",
   dropped: "The Board couldn't save this. Try again later.",
   "item-gone": "This item is no longer on the Board.",
@@ -40,6 +42,7 @@ const FAILURE_BY_ERROR_KIND = {
   unclaimed: "board-unavailable",
   "feedback-off": "feedback-off",
   "roadmap-off": "roadmap-off",
+  "support-off": "support-off",
   "no-item": "item-gone",
   network: "network",
   storage: "storage",

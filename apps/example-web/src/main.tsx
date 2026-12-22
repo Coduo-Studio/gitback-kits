@@ -10,6 +10,6 @@ prefersDark.addEventListener("change", followSystemTheme);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <App gitbackKey={import.meta.env.VITE_GITBACK_KEY} />
   </StrictMode>,
 );
