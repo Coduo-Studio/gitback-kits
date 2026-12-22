@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Keyboard,
@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type KeyboardEvent,
   type LayoutChangeEvent,
 } from "react-native";
@@ -16,6 +17,7 @@ import { FAILURE_LINES, type FailureKind } from "./failures";
 import type { ResolvedTheme } from "./theme";
 
 export const PRIMARY_BUTTON_TEST_ID = "gitback-primary-button";
+export const DIALOG_TEST_ID = "gitback-dialog";
 export const NOT_SENT_TITLE = "Not sent";
 export const HELD_TITLE = "Sent";
 
@@ -41,6 +43,9 @@ function useKeyboardLift() {
   const offset = useRef(new Animated.Value(0)).current;
   const frame = useRef({ y: 0, height: 0 });
   const keyboardTop = useRef<number | null>(null);
+  const [roomBottom, setRoomBottom] = useState<number | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const maxHeight = roomBottom === null ? windowHeight - 2 * TOP_CLEARANCE : roomBottom - KEYBOARD_GAP - TOP_CLEARANCE;
 
   const settle = (duration = DEFAULT_LIFT_MS) => {
     const top = keyboardTop.current;
@@ -53,14 +58,13 @@ function useKeyboardLift() {
   settleRef.current = settle;
 
   useEffect(() => {
-    const show = Keyboard.addListener(KEYBOARD_SHOW, (event: KeyboardEvent) => {
-      keyboardTop.current = event.endCoordinates.screenY;
+    const moveTo = (top: number | null, event: KeyboardEvent) => {
+      keyboardTop.current = top;
+      setRoomBottom(top);
       settleRef.current(event.duration || DEFAULT_LIFT_MS);
-    });
-    const hide = Keyboard.addListener(KEYBOARD_HIDE, (event: KeyboardEvent) => {
-      keyboardTop.current = null;
-      settleRef.current(event.duration || DEFAULT_LIFT_MS);
-    });
+    };
+    const show = Keyboard.addListener(KEYBOARD_SHOW, (event: KeyboardEvent) => moveTo(event.endCoordinates.screenY, event));
+    const hide = Keyboard.addListener(KEYBOARD_HIDE, (event: KeyboardEvent) => moveTo(null, event));
     return () => {
       show.remove();
       hide.remove();
@@ -71,7 +75,7 @@ function useKeyboardLift() {
     frame.current = event.nativeEvent.layout;
     settle(0);
   };
-  return { offset, onLayout };
+  return { offset, maxHeight, onLayout };
 }
 
 export function Dialog({ theme, onClose, children }: { theme: ResolvedTheme; onClose: () => void; children: ReactNode }) {
@@ -81,11 +85,17 @@ export function Dialog({ theme, onClose, children }: { theme: ResolvedTheme; onC
       <View style={styles.backdrop}>
         <Pressable accessibilityLabel="Dismiss" style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM }]} onPress={onClose} />
         <Animated.View
+          testID={DIALOG_TEST_ID}
           accessibilityViewIsModal
           onLayout={lift.onLayout}
           style={[
             styles.shell,
-            { backgroundColor: theme.colors.background, borderRadius: shellRadius(theme), transform: [{ translateY: lift.offset }] },
+            {
+              backgroundColor: theme.colors.background,
+              borderRadius: shellRadius(theme),
+              maxHeight: lift.maxHeight,
+              transform: [{ translateY: lift.offset }],
+            },
           ]}
         >
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.inset }]} />
@@ -145,16 +155,19 @@ export function Field({
 }) {
   const { colors, fontFamily } = theme;
   return (
-    <TextInput
-      accessibilityLabel={label}
-      value={value}
-      onChangeText={onChangeText}
-      maxLength={maxLength}
-      multiline
-      autoFocus
-      textAlignVertical="top"
-      style={[styles.field, { minHeight, color: colors.text, fontFamily }]}
-    />
+    <View style={styles.fieldRoom}>
+      <View style={{ height: minHeight }} />
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        maxLength={maxLength}
+        multiline
+        autoFocus
+        textAlignVertical="top"
+        style={[styles.field, { color: colors.text, fontFamily }]}
+      />
+    </View>
   );
 }
 
@@ -263,6 +276,7 @@ export function HeldStep({ theme, onClose }: { theme: ResolvedTheme; onClose: ()
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   shell: {
+    flexShrink: 1,
     width: "100%",
     maxWidth: 400,
     padding: SHELL_PADDING,
@@ -274,12 +288,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 12 },
     elevation: 12,
   },
-  well: { padding: 20, gap: 16, overflow: "hidden" },
+  well: { flexShrink: 1, padding: 20, gap: 16, overflow: "hidden" },
   title: { fontSize: 22, lineHeight: 28, fontWeight: "600" },
   titleBesideClose: { paddingEnd: 36 },
   close: { position: "absolute", top: 23, right: 20, width: CLOSE_SIZE, height: CLOSE_SIZE, alignItems: "center", justifyContent: "center" },
   closeGlyph: { fontSize: 12, fontWeight: "600" },
-  field: { padding: 0, fontSize: 17, lineHeight: 24 },
+  fieldRoom: { flexDirection: "row", flexShrink: 1 },
+  field: { flex: 1, padding: 0, fontSize: 17, lineHeight: 24 },
   footer: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 16, marginHorizontal: FOOTER_INSET - SHELL_PADDING },
   action: { flex: 1, height: 44, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   actionLabel: { fontSize: 16, fontWeight: "500" },
