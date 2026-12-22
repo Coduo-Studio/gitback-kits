@@ -283,8 +283,10 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
   };
   const paste = (event: ClipboardEvent) => {
     const file = event.clipboardData.files[0];
-    const hasText = event.clipboardData.getData("text/plain") !== "";
-    if (!file || hasText) return;
+    if (!file) return;
+    const pastedText = event.clipboardData.getData("text/plain");
+    const textIsFileNames = pastedText.split(/[\r\n]/)[0] === file.name;
+    if (pastedText !== "" && !textIsFileNames) return;
     event.preventDefault();
     onAttach(file);
   };

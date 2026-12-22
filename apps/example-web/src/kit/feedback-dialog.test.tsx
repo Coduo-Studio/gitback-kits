@@ -56,10 +56,10 @@ async function settle(resolve: () => void) {
   });
 }
 
-async function pasteFile(user: UserEvent, file: File, text = "") {
+async function pasteFile(user: UserEvent, copied: File | File[], text = "") {
   await user.click(message());
   const types = text ? ["text/plain", "Files"] : ["Files"];
-  await user.paste({ files: [file], items: [], types, getData: () => text } as unknown as DataTransfer);
+  await user.paste({ files: [copied].flat(), items: [], types, getData: () => text } as unknown as DataTransfer);
 }
 
 const fileDrag = (...files: File[]) => ({ dataTransfer: { types: ["Files"], files } });
@@ -166,6 +166,21 @@ describe("Feedback & Bugs", () => {
     await user.click(send());
     await screen.findByRole("heading", { name: "Feature request sent" });
     expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Q3 total 1200" });
+  });
+
+  test.each([
+    ["one file", ["screenshot.png"]],
+    ["two files", ["screenshot.png", "second.png"]],
+  ])("WEB-02 pasting %s copied in Finder, which come with their names as text, attaches the first and types nothing", async (_, names) => {
+    const { user, calls } = renderFeedback();
+    const files = names.map((name) => new File([new Uint8Array(4)], name, { type: "image/png" }));
+    await pasteFile(user, files, names.join("\n"));
+    expect.soft(message()).toHaveValue("");
+    expect.soft(screen.queryByRole("img", { name: "Attached image" })).toBeInTheDocument();
+    await user.type(message(), "See the picture");
+    await user.click(send());
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "See the picture", image: files[0] });
   });
 
   test("WEB-02 dragged text is left to the browser and never shows Drop image", () => {
