@@ -46,6 +46,8 @@ maxParallel: 3
 # machine loses nothing (coduo-afk docs/cloud.md).
 pr: each
 
+gateLock: false
+
 # Whether the product has users yet: pre-launch or launched. Read by the stop
 # forecast and by the merge guardrails. The owner changes it on launch day; no agent
 # does. Mirrors "## Launch status" in AGENTS.md.

@@ -1,6 +1,6 @@
 import { createGitbackClient, INSTALL_ID_STORAGE_KEY } from "@gitback/core";
 import { expect, test } from "vitest";
-import { localStorageGitbackStorage } from "./storage.ts";
+import { localStorageGitbackStorage } from "./storage";
 
 test("WEB-07 two clients on the localStorage adapter keep one install id", async () => {
   const first = createGitbackClient({ key: "pk_test", storage: localStorageGitbackStorage });

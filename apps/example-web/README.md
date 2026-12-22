@@ -47,8 +47,8 @@ Support works only on a claimed Board of a private repo with Support on. Anywher
 
 `GitbackKitClient` in `src/kit/client.ts` has five operations:
 
-- `findMatches(text)` returns items someone asked already, each with `id`, `title` and its Vote count. Return `[]` for none.
-- `vote(id)` and `removeVote(id)`. The dialog counts the Vote at once and takes it back if the promise rejects.
+- `findMatches(text)` gets at most 500 characters and returns items someone asked already, each with `id`, `title` and its Vote count. Return `[]` for none.
+- `vote(id)` and `removeVote(id)`. The dialog counts the Vote at once and takes it back with one line if the promise rejects.
 - `post({ type, text, email?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. `appVersion` and `os` come only with a bug. A rejected promise counts as failed.
 - `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed", reason? }`.
 

@@ -1,4 +1,4 @@
-import type { GitbackKitClient, KitMatch, PostAnswer } from "./client.ts";
+import type { GitbackKitClient, KitMatch, PostAnswer } from "./client";
 
 export type NextAnswer = "sent" | "held" | "dropped" | "failed";
 export const NEXT_ANSWERS: NextAnswer[] = ["sent", "held", "dropped", "failed"];

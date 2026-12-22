@@ -1,5 +1,5 @@
 import { matchQuery, titleAndBody, type GitbackClient } from "@gitback/core";
-import type { GitbackKitClient, KitPost } from "./client.ts";
+import type { GitbackKitClient, KitPost } from "./client";
 
 const UNKNOWN_DEVICE = "unknown";
 

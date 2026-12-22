@@ -2,9 +2,9 @@ import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_QUERY_LENGTH } from "@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { App } from "../App.tsx";
-import { createGitbackKitClient } from "./gitback-client.ts";
-import { localStorageGitbackStorage } from "./storage.ts";
+import { App } from "../App";
+import { createGitbackKitClient } from "./gitback-client";
+import { localStorageGitbackStorage } from "./storage";
 
 const KEY = "pk_test_board";
 const INSTALL_ID = "install-1";

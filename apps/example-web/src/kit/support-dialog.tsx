@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { GitbackKitClient, SupportAnswer } from "./client.ts";
-import { AlertLine, DoneStep, SEND_FAILED_LINE } from "./parts.tsx";
-import { rememberedEmail, rememberEmail } from "./storage.ts";
+import type { GitbackKitClient, SupportAnswer } from "./client";
+import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { rememberedEmail, rememberEmail } from "./storage";
 
 export type SupportDialogProps = {
   open: boolean;
@@ -19,7 +19,7 @@ export type SupportDialogProps = {
 export function SupportDialog({ open, onOpenChange, client, email }: SupportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
         <SupportFlow client={client} emailProp={email} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -57,6 +57,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
         placeholder="How can we help?"
         value={text}
         maxLength={MAX_SUPPORT_MESSAGE_LENGTH}
+        readOnly={busy}
         onChange={(event) => setText(event.target.value)}
         className="h-35 resize-none p-3 [field-sizing:fixed]"
       />
@@ -67,6 +68,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
           aria-label="Your email"
           placeholder="Your email"
           value={email}
+          readOnly={busy}
           onChange={(event) => setEmail(event.target.value)}
           className="h-10 min-w-0 flex-1"
         />
@@ -74,6 +76,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
           {failed ? "Try again" : "Send"}
         </Button>
       </div>
+      <StepClose />
     </form>
   );
 }
