@@ -1,7 +1,7 @@
 import type { GitbackClient } from "@gitback/core";
 import { nativeApplicationVersion } from "expo-application";
 import { useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BoardLink } from "./BoardLink";
 import { failureOf, failureOfStatus, type FailureKind } from "./failures";
 import { screenshotBlob } from "./screenshot";
@@ -15,6 +15,8 @@ export const BUG_TEXT_MAX_LENGTH = 5000;
 
 const THUMBNAIL_WIDTH = 60;
 const THUMBNAIL_HEIGHT = 130;
+const SHORT_SCREEN_THUMBNAIL_HEIGHT = 64;
+const SHORT_SCREEN_MAX_HEIGHT = 700;
 const REMOVE_SIZE = 22;
 const BUG_FIELD_MIN_HEIGHT = 96;
 
@@ -109,9 +111,10 @@ export function BugReportSheet({
 
 function Thumbnail({ theme, uri, onRemove }: { theme: ResolvedTheme; uri: string; onRemove: () => void }) {
   const { colors } = theme;
+  const height = useWindowDimensions().height <= SHORT_SCREEN_MAX_HEIGHT ? SHORT_SCREEN_THUMBNAIL_HEIGHT : THUMBNAIL_HEIGHT;
   return (
     <View style={styles.thumbnail}>
-      <Image accessibilityLabel="Screenshot" source={{ uri }} resizeMode="cover" style={[styles.image, { borderColor: colors.muted }]} />
+      <Image accessibilityLabel="Screenshot" source={{ uri }} resizeMode="cover" style={[styles.image, { height, borderColor: colors.muted }]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Remove screenshot"
@@ -127,7 +130,7 @@ function Thumbnail({ theme, uri, onRemove }: { theme: ResolvedTheme; uri: string
 
 const styles = StyleSheet.create({
   thumbnail: { alignSelf: "flex-start", paddingTop: REMOVE_SIZE / 2, paddingRight: REMOVE_SIZE / 2 },
-  image: { width: THUMBNAIL_WIDTH, height: THUMBNAIL_HEIGHT, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  image: { aspectRatio: THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   remove: {
     position: "absolute",
     top: 0,
