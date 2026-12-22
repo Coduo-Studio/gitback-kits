@@ -22,6 +22,7 @@ describe("Support", () => {
   test("WEB-05 Support cannot be sent without a message and an email", async () => {
     const { user, sendToSupport } = renderSupport();
     expect(message()).toHaveAttribute("placeholder", "How can we help?");
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     await user.type(message(), "I was charged twice this month.");
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
@@ -39,6 +40,7 @@ describe("Support", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
     expect(screen.getByText("We’ll reply to maya@example.com.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
     expect(sendToSupport).toHaveBeenCalledWith({ message: "I was charged twice this month.", email: "maya@example.com" });
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -61,11 +63,12 @@ describe("Support", () => {
   });
 
   test("WEB-04 an email sent to Support fills Feedback & Bugs the next time it opens", async () => {
-    const { user, view } = renderSupport();
+    const { user, view, sendToSupport } = renderSupport();
     await user.type(message(), "Help");
     await user.type(emailField(), "sam@example.com");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByRole("heading", { name: "Message sent" });
+    expect(sendToSupport).toHaveBeenCalledWith({ message: "Help", email: "sam@example.com" });
     view.unmount();
     render(<FeedbackDialog open onOpenChange={vi.fn()} client={createFakeClient()} appVersion="1" os="x" />);
     expect(screen.getByRole("textbox", { name: "Email for replies, optional" })).toHaveValue("sam@example.com");

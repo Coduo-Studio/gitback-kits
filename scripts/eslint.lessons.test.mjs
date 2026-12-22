@@ -9,6 +9,8 @@ RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 
+const JSX = { parserOptions: { ecmaFeatures: { jsx: true } } };
+
 const cases = {
   "kit-uses-core-named-types": {
     invalid: [
@@ -18,6 +20,47 @@ const cases = {
       },
     ],
     valid: [{ code: 'import type { FeedbackMatch } from "@gitback/core"; type Match = FeedbackMatch;' }],
+  },
+  "web-journey-test-asserts-client-call": {
+    invalid: [
+      {
+        code: `test("WEB-03 Back returns to my typed text", async () => {
+          const { user } = renderFeedback();
+          await user.click(await screen.findByRole("button", { name: "Back" }));
+          expect(message()).toHaveValue(EXPORT_IDEA);
+        });`,
+        errors: 1,
+      },
+      { code: 'test.each(tabs)("WEB-01 the %s tab", async () => { expect(message()).toHaveValue("x"); });', errors: 1 },
+    ],
+    valid: [
+      {
+        code: `test("WEB-03 Back returns to my typed text", async () => {
+          const { user, calls } = renderFeedback();
+          await user.click(await screen.findByRole("button", { name: "Back" }));
+          expect(message()).toHaveValue(EXPORT_IDEA);
+          expect(calls.post).not.toHaveBeenCalled();
+        });`,
+      },
+      { code: 'test("WEB-05 x", async () => { expect.soft(sendToSupport).toHaveBeenCalledTimes(1); });' },
+      { code: 'test("renders the heading", () => { expect(heading()).toBeInTheDocument(); });' },
+    ],
+  },
+  "web-test-acts-through-user-event": {
+    invalid: [
+      { code: 'fireEvent.change(screen.getByLabelText("Image"), { target: { files: [file] } });', errors: 1 },
+      { code: "fireEvent.paste(message(), { clipboardData: { files: [file] } });", errors: 1 },
+    ],
+    valid: [
+      { code: 'user.upload(screen.getByLabelText("Image"), file);' },
+      { code: "fireEvent.dragOver(message(), { dataTransfer: { files: [] } }); fireEvent.drop(message(), { dataTransfer: { files: [file] } });" },
+    ],
+  },
+  "kit-dialog-steps-draw-their-own-close": {
+    invalid: [{ code: '<DialogContent aria-describedby={undefined} className="gap-0" />', languageOptions: JSX, errors: 1 }],
+    valid: [
+      { code: '<DialogContent showCloseButton={false} aria-describedby={undefined} className="gap-0" />', languageOptions: JSX },
+    ],
   },
 };
 

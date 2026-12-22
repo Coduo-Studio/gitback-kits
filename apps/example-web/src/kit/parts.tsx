@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DialogTitle } from "@/components/ui/dialog";
+import { DialogClose, DialogTitle } from "@/components/ui/dialog";
 
 export const SEND_FAILED_LINE = "Couldn't send. Try again.";
 
@@ -40,6 +40,16 @@ export function DoneStep({
         </Button>
       </div>
     </div>
+  );
+}
+
+export function StepClose() {
+  return (
+    <DialogClose asChild>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-2 right-2">
+        <XIcon />
+      </Button>
+    </DialogClose>
   );
 }
 

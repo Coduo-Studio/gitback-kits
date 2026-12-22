@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { GitbackKitClient, KitMatch, KitPost, PostAnswer, PostType } from "./client.ts";
 import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image.ts";
-import { AlertLine, DoneStep, SEND_FAILED_LINE } from "./parts.tsx";
+import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts.tsx";
 import { rememberedEmail, rememberEmail } from "./storage.ts";
 
 export type FeedbackDialogProps = {
@@ -41,7 +41,7 @@ function flipped(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
 export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
         <FeedbackFlow {...flow} open={open} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -244,6 +244,7 @@ function WriteStep(props: WriteStepProps) {
           {props.sendError === "failed" ? "Try again" : "Send"}
         </Button>
       </div>
+      <StepClose />
     </form>
   );
 }
@@ -369,6 +370,7 @@ function MatchesStep({ matches, voted, voting, onToggleVote, onBack, onPost, onD
           {anyVote ? "Done" : "Send mine anyway"}
         </Button>
       </div>
+      <StepClose />
     </div>
   );
 }

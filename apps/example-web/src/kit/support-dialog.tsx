@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { GitbackKitClient, SupportAnswer } from "./client.ts";
-import { AlertLine, DoneStep, SEND_FAILED_LINE } from "./parts.tsx";
+import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts.tsx";
 import { rememberedEmail, rememberEmail } from "./storage.ts";
 
 export type SupportDialogProps = {
@@ -18,7 +18,7 @@ export type SupportDialogProps = {
 export function SupportDialog({ open, onOpenChange, client, email }: SupportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
         <SupportFlow client={client} emailProp={email} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -72,6 +72,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
           {failed ? "Try again" : "Send"}
         </Button>
       </div>
+      <StepClose />
     </form>
   );
 }
