@@ -1,4 +1,4 @@
-import { useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { CheckIcon, ChevronUpIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -53,7 +53,16 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
   const [imageRefused, setImageRefused] = useState(false);
   const [sendError, setSendError] = useState<SendError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
+  const [votesBeforeMine, setVotesBeforeMine] = useState<ReadonlyMap<string, number>>(new Map());
   const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
+
+  useEffect(
+    () => () => {
+      if (image) URL.revokeObjectURL(image.url);
+    },
+    [image],
+  );
 
   const draft = (): KitPost => ({
     type,
@@ -81,25 +90,48 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
     setBusy(true);
     const matches = await client.findMatches(text.trim()).catch(() => []);
     setBusy(false);
-    if (matches.length > 0) setStep({ name: "matches", matches });
-    else await post();
+    if (matches.length === 0) return post();
+    setStep({ name: "matches", matches: matches.map((match) => ({ ...match, votes: votesBeforeMine.get(match.id) ?? match.votes })) });
+  };
+
+  const flipVote = (id: string) =>
+    setVoted((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const toggleVote = async ({ id, votes }: KitMatch) => {
+    const wasVoted = voted.has(id);
+    setVotesBeforeMine((current) => new Map(current).set(id, votes));
+    flipVote(id);
+    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => flipVote(id));
   };
 
   const attach = (file: File | undefined) => {
     if (!file) return;
     setImageRefused(!canAttach(file));
     if (!canAttach(file)) return;
-    if (image) URL.revokeObjectURL(image.url);
     setImage({ file, url: URL.createObjectURL(file) });
   };
 
   const removeImage = () => {
-    if (image) URL.revokeObjectURL(image.url);
     setImage(null);
+    setImageRefused(false);
   };
 
   if (step.name === "matches")
-    return <MatchesStep client={client} matches={step.matches} onBack={() => setStep({ name: "write" })} onPost={post} onDone={close} busy={busy} />;
+    return (
+      <MatchesStep
+        matches={step.matches}
+        voted={voted}
+        onToggleVote={toggleVote}
+        onBack={() => setStep({ name: "write" })}
+        onPost={post}
+        onDone={close}
+        busy={busy}
+      />
+    );
   if (step.name === "sent") return <DoneStep icon={<CheckIcon />} title={kind.sentTitle} postUrl={step.url} onDone={close} />;
   if (step.name === "held")
     return <DoneStep icon={<ClockIcon />} title={kind.sentTitle} line="It will be public once the team approves it." onDone={close} />;
@@ -267,28 +299,17 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
 }
 
 type MatchesStepProps = {
-  client: GitbackKitClient;
   matches: KitMatch[];
+  voted: ReadonlySet<string>;
+  onToggleVote: (match: KitMatch) => void;
   onBack: () => void;
   onPost: () => void;
   onDone: () => void;
   busy: boolean;
 };
 
-function MatchesStep({ client, matches, onBack, onPost, onDone, busy }: MatchesStepProps) {
-  const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
-  const flip = (id: string) =>
-    setVoted((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const toggleVote = async (id: string) => {
-    const wasVoted = voted.has(id);
-    flip(id);
-    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => flip(id));
-  };
-  const anyVote = voted.size > 0;
+function MatchesStep({ matches, voted, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
+  const anyVote = matches.some((match) => voted.has(match.id));
   return (
     <div className="flex flex-col gap-4">
       <DialogTitle className="text-lg leading-6 font-semibold">Someone asked this already</DialogTitle>
@@ -301,7 +322,7 @@ function MatchesStep({ client, matches, onBack, onPost, onDone, busy }: MatchesS
               aria-label={`Vote on ${match.title}`}
               aria-pressed={voted.has(match.id)}
               className="h-13 w-12 flex-col gap-0"
-              onClick={() => toggleVote(match.id)}
+              onClick={() => onToggleVote(match)}
             >
               <ChevronUpIcon aria-hidden />
               {match.votes + (voted.has(match.id) ? 1 : 0)}

@@ -13,6 +13,10 @@ function png(name = "shot.png", bytes = 10) {
   return new File([new Uint8Array(bytes)], name, { type: "image/png" });
 }
 
+function gif() {
+  return new File([new Uint8Array(4)], "a.gif", { type: "image/gif" });
+}
+
 function renderFeedback({
   matches = () => [] as KitMatch[],
   nextAnswer = "sent" as NextAnswer,
@@ -144,20 +148,48 @@ describe("Feedback & Bugs", () => {
     expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "No picture" });
   });
 
-  test.each([
-    ["a GIF", new File([new Uint8Array(4)], "a.gif", { type: "image/gif" })],
-    ["a PNG over 5 MB", png("big.png", 5 * 1024 * 1024 + 1)],
-  ])("WEB-02 %s shows one line and is not attached", async (_, file) => {
-    const user = userEvent.setup({ applyAccept: false });
-    const { calls } = renderFeedback();
-    await user.upload(screen.getByLabelText("Image"), file);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  test("WEB-02 closing the dialog frees the thumbnail of a replaced image and of the attached one", async () => {
+    const created = vi.spyOn(URL, "createObjectURL");
+    const revoked = vi.spyOn(URL, "revokeObjectURL");
+    const { user, client, view } = renderFeedback();
+    await user.upload(screen.getByLabelText("Image"), png("first.png"));
+    await user.upload(screen.getByLabelText("Image"), png("second.png", 20));
+    const [first, second] = created.mock.results.map((result) => result.value as string);
+    expect(revoked.mock.calls).toEqual([[first]]);
+
+    view.rerender(<FeedbackDialog open={false} onOpenChange={vi.fn()} client={client} appVersion="1.4.2" os="macOS 27.2" />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(revoked.mock.calls).toEqual([[first], [second]]);
+  });
+
+  test("WEB-02 Remove image also clears the line about a refused image", async () => {
+    const { user } = renderFeedback();
+    await user.upload(screen.getByLabelText("Image"), png());
+    fireEvent.drop(message(), { dataTransfer: { files: [gif()] } });
     expect(screen.getByRole("alert")).toHaveTextContent("Use a PNG or JPEG under 5 MB.");
-    expect(screen.queryByRole("img", { name: "Attached image" })).not.toBeInTheDocument();
-    await user.type(message(), "Text");
-    await user.click(send());
-    await screen.findByRole("heading", { name: "Feature request sent" });
-    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Text" });
+    await user.click(screen.getByRole("button", { name: "Remove image" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  describe.each([
+    ["a GIF", gif()],
+    ["a PNG over 5 MB", png("big.png", 5 * 1024 * 1024 + 1)],
+  ])("WEB-02 %s", (_, file) => {
+    test.each([
+      ["picked", () => fireEvent.change(screen.getByLabelText("Image"), { target: { files: [file] } })],
+      ["pasted", () => fireEvent.paste(message(), { clipboardData: { files: [file] } })],
+      ["dropped", () => fireEvent.drop(message(), { dataTransfer: { files: [file] } })],
+    ])("%s shows one line and is not attached", async (_, give) => {
+      const { user, calls } = renderFeedback();
+      give();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(screen.getByRole("alert")).toHaveTextContent("Use a PNG or JPEG under 5 MB.");
+      expect(screen.queryByRole("img", { name: "Attached image" })).not.toBeInTheDocument();
+      await user.type(message(), "Text");
+      await user.click(send());
+      await screen.findByRole("heading", { name: "Feature request sent" });
+      expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Text" });
+    });
   });
 
   test("WEB-03 Send shows the matches with their Vote counts, a Vote counts at once and a second press takes it back", async () => {
@@ -181,6 +213,52 @@ describe("Feedback & Bugs", () => {
     expect(csv).toHaveAttribute("aria-pressed", "false");
     expect(calls.removeVote).toHaveBeenCalledWith("export-csv");
     expect(screen.getByRole("button", { name: "Send mine anyway" })).toBeInTheDocument();
+  });
+
+  test.each([
+    ["already includes my Vote", 1],
+    ["does not include my Vote yet", 0],
+  ])("WEB-03 a Vote lasts through Back and Send when the next answer %s", async (_, mineInAnswer) => {
+    const { user, calls } = renderFeedback();
+    const [csvMatch] = SAMPLE_MATCHES as [KitMatch];
+    calls.findMatches
+      .mockResolvedValueOnce([csvMatch])
+      .mockResolvedValueOnce([{ ...csvMatch, votes: csvMatch.votes + mineInAnswer }]);
+    const csv = () => screen.findByRole("button", { name: "Vote on Export a board to CSV" });
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    expect(await csv()).toHaveTextContent("14");
+    await user.click(await csv());
+    expect(await csv()).toHaveTextContent("15");
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(send());
+    expect(await csv()).toHaveAttribute("aria-pressed", "true");
+    expect(await csv()).toHaveTextContent("15");
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+
+    await user.click(await csv());
+    expect(await csv()).toHaveAttribute("aria-pressed", "false");
+    expect(await csv()).toHaveTextContent("14");
+    expect(calls.vote).toHaveBeenCalledTimes(1);
+    expect(calls.removeVote).toHaveBeenCalledWith("export-csv");
+  });
+
+  test("WEB-03 a Vote on one match does not stop me sending a new text that finds another", async () => {
+    const [csvMatch, spreadsheetMatch] = SAMPLE_MATCHES as [KitMatch, KitMatch];
+    const { user, calls } = renderFeedback({
+      matches: (text) => [text === EXPORT_IDEA ? csvMatch : spreadsheetMatch],
+    });
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    await user.click(await screen.findByRole("button", { name: "Vote on Export a board to CSV" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.clear(message());
+    await user.type(message(), "Open in Excel");
+    await user.click(send());
+    await user.click(await screen.findByRole("button", { name: "Send mine anyway" }));
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Open in Excel" });
   });
 
   test("WEB-03 Back returns to my typed text", async () => {
@@ -250,8 +328,12 @@ describe("Feedback & Bugs", () => {
   });
 
   test("WEB-04 the email prop fills the field when nothing is stored", async () => {
-    renderFeedback({ email: "prop@example.com" });
+    const { user, calls } = renderFeedback({ email: "prop@example.com" });
     expect(screen.getByRole("textbox", { name: "Email for replies, optional" })).toHaveValue("prop@example.com");
+    await user.type(message(), "Hello");
+    await user.click(send());
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Hello", email: "prop@example.com" });
   });
 
   test("WEB-06 sent shows its screen with a link to the post, and Done closes", async () => {
@@ -265,12 +347,13 @@ describe("Feedback & Bugs", () => {
   });
 
   test("WEB-06 held shows its screen and no link", async () => {
-    const { user } = renderFeedback({ nextAnswer: "held" });
+    const { user, calls } = renderFeedback({ nextAnswer: "held" });
     await user.type(message(), EXPORT_IDEA);
     await user.click(send());
     expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
     expect(screen.getByText("It will be public once the team approves it.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View post" })).not.toBeInTheDocument();
+    expect(calls.post.mock.calls).toEqual([[{ type: "feature", text: EXPORT_IDEA }]]);
   });
 
   test("WEB-06 a failed send keeps the type, text, email and image, and Try again sends them", async () => {
@@ -297,7 +380,7 @@ describe("Feedback & Bugs", () => {
   });
 
   test("WEB-06 a dropped post keeps everything and says to reword it", async () => {
-    const { user } = renderFeedback({ nextAnswer: "dropped" });
+    const { user, calls } = renderFeedback({ nextAnswer: "dropped" });
     const shot = png();
     await user.click(screen.getByRole("button", { name: "Feedback" }));
     await user.type(message(), "Rude words");
@@ -311,5 +394,6 @@ describe("Feedback & Bugs", () => {
     expect(screen.getByRole("textbox", { name: "Email for replies, optional" })).toHaveValue("maya@example.com");
     expect(screen.getByRole("img", { name: "Attached image" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Feedback sent" })).not.toBeInTheDocument();
+    expect(calls.post.mock.calls).toEqual([[{ type: "feedback", text: "Rude words", email: "maya@example.com", image: shot }]]);
   });
 });
