@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { GitbackKitClient, SupportAnswer } from "./client.ts";
-import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts.tsx";
-import { rememberedEmail, rememberEmail } from "./storage.ts";
+import { MESSAGE_MAX_LENGTH, type GitbackKitClient, type SupportAnswer } from "./client";
+import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { rememberedEmail, rememberEmail } from "./storage";
 
 export type SupportDialogProps = {
   open: boolean;
@@ -55,6 +55,8 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
         aria-label="Message"
         placeholder="How can we help?"
         value={text}
+        maxLength={MESSAGE_MAX_LENGTH}
+        readOnly={busy}
         onChange={(event) => setText(event.target.value)}
         className="h-35 resize-none p-3 [field-sizing:fixed]"
       />
@@ -65,6 +67,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
           aria-label="Your email"
           placeholder="Your email"
           value={email}
+          readOnly={busy}
           onChange={(event) => setEmail(event.target.value)}
           className="h-10 min-w-0 flex-1"
         />

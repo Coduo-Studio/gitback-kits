@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
-import { createFakeClient, SAMPLE_MATCHES, type NextAnswer } from "./fake-client.ts";
-import { FeedbackDialog } from "./feedback-dialog.tsx";
-import { SupportDialog } from "./support-dialog.tsx";
-import type { KitMatch, PostAnswer } from "./client.ts";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createFakeClient, SAMPLE_MATCHES, type NextAnswer } from "./fake-client";
+import { FeedbackDialog } from "./feedback-dialog";
+import { EMAIL_NOT_REMEMBERED_WARNING } from "./storage";
+import { SupportDialog } from "./support-dialog";
+import { MATCHES_QUERY_MAX_LENGTH, MESSAGE_MAX_LENGTH, type KitMatch, type PostAnswer } from "./client";
 
 const EXPORT_IDEA = "Let me export a board to CSV so I can share it with people outside the team.";
 const BUG_TEXT = "Dragging a card to another column puts it back after a second.";
@@ -55,10 +56,24 @@ async function settle(resolve: () => void) {
   });
 }
 
-async function pasteFile(user: UserEvent, file: File) {
+async function pasteFile(user: UserEvent, file: File, text = "") {
   await user.click(message());
-  await user.paste({ files: [file], items: [], types: ["Files"], getData: () => "" } as unknown as DataTransfer);
+  const types = text ? ["text/plain", "Files"] : ["Files"];
+  await user.paste({ files: [file], items: [], types, getData: () => text } as unknown as DataTransfer);
 }
+
+const fileDrag = (...files: File[]) => ({ dataTransfer: { types: ["Files"], files } });
+const textDrag = { dataTransfer: { types: ["text/plain"], files: [] } };
+
+function refuseLocalStorage() {
+  const refusal = new DOMException("The operation is insecure.", "SecurityError");
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw refusal;
+  });
+  return refusal;
+}
+
+afterEach(() => vi.restoreAllMocks());
 
 const email = () => screen.getByRole("textbox", { name: "Email for replies, optional" });
 const message = () => screen.getByRole("textbox", { name: "Message" });
@@ -143,13 +158,32 @@ describe("Feedback & Bugs", () => {
     expect(calls.post).toHaveBeenCalledWith(expect.objectContaining({ type: "bug", image: shot }));
   });
 
+  test("WEB-02 pasting text that comes with a picture of it keeps the text and attaches nothing", async () => {
+    const { user, calls } = renderFeedback();
+    await pasteFile(user, png(), "Q3 total 1200");
+    expect.soft(message()).toHaveValue("Q3 total 1200");
+    expect.soft(screen.queryByRole("img", { name: "Attached image" })).not.toBeInTheDocument();
+    await user.click(send());
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Q3 total 1200" });
+  });
+
+  test("WEB-02 dragged text is left to the browser and never shows Drop image", () => {
+    const { calls } = renderFeedback();
+    const dragOverWasLeftAlone = fireEvent.dragOver(message(), textDrag);
+    expect.soft(screen.queryByText("Drop image")).not.toBeInTheDocument();
+    const dropWasLeftAlone = fireEvent.drop(message(), textDrag);
+    expect({ dragOverWasLeftAlone, dropWasLeftAlone }).toEqual({ dragOverWasLeftAlone: true, dropWasLeftAlone: true });
+    expect(calls.post).not.toHaveBeenCalled();
+  });
+
   test("WEB-02 a dropped image shows as a thumbnail and is sent with feedback, and Drop image shows while dragging", async () => {
     const { user, calls } = renderFeedback();
     await user.click(screen.getByRole("button", { name: "Feedback" }));
     const shot = new File([new Uint8Array(4)], "photo.jpg", { type: "image/jpeg" });
-    fireEvent.dragOver(message(), { dataTransfer: { files: [] } });
+    fireEvent.dragOver(message(), fileDrag());
     expect(screen.getByText("Drop image")).toBeInTheDocument();
-    fireEvent.drop(message(), { dataTransfer: { files: [shot] } });
+    fireEvent.drop(message(), fileDrag(shot));
     expect(screen.queryByText("Drop image")).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Attached image" })).toBeInTheDocument();
     await user.type(message(), "Nice photo view");
@@ -205,7 +239,7 @@ describe("Feedback & Bugs", () => {
     test.each([
       ["picked", (user: UserEvent) => user.upload(screen.getByLabelText("Image"), file)],
       ["pasted", (user: UserEvent) => pasteFile(user, file)],
-      ["dropped", async () => fireEvent.drop(message(), { dataTransfer: { files: [file] } })],
+      ["dropped", async () => fireEvent.drop(message(), fileDrag(file))],
     ])("%s shows one line and is not attached", async (_, give) => {
       const { user, calls } = renderFeedback();
       await give(user);
@@ -288,6 +322,19 @@ describe("Feedback & Bugs", () => {
     expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Open in Excel" });
   });
 
+  test("WEB-03 typing stops at the longest message the API takes, and the matches query is cut to its own limit", async () => {
+    const { user, calls } = renderFeedback();
+    await user.click(message());
+    await user.paste("a".repeat(MESSAGE_MAX_LENGTH - 1));
+    await user.type(message(), "bc");
+    const longest = `${"a".repeat(MESSAGE_MAX_LENGTH - 1)}b`;
+    expect.soft(message()).toHaveValue(longest);
+    await user.click(send());
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect.soft(calls.findMatches).toHaveBeenCalledWith("a".repeat(MATCHES_QUERY_MAX_LENGTH));
+    expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: longest });
+  });
+
   test("WEB-03 Back returns to my typed text", async () => {
     const { user, calls } = renderFeedback({ matches: () => SAMPLE_MATCHES });
     await user.click(screen.getByRole("button", { name: "Bug" }));
@@ -363,6 +410,30 @@ describe("Feedback & Bugs", () => {
     await user.click(send());
     await screen.findByRole("heading", { name: "Feature request sent" });
     expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: "Hello", email: "prop@example.com" });
+  });
+
+  test("WEB-04 when the browser refuses localStorage the email prop fills the field and a sent post still shows as sent", async () => {
+    const refusal = refuseLocalStorage();
+    const warned = vi.spyOn(console, "warn").mockReturnValue(undefined);
+    const { user, calls } = renderFeedback({ email: "prop@example.com" });
+    expect(email()).toHaveValue("prop@example.com");
+    await user.type(message(), "Hello");
+    await user.click(send());
+    expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(calls.post).toHaveBeenCalledTimes(1);
+    expect(warned).toHaveBeenCalledWith(EMAIL_NOT_REMEMBERED_WARNING, refusal);
+  });
+
+  test("WEB-04 a full localStorage does not hide a post that went through", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    vi.spyOn(console, "warn").mockReturnValue(undefined);
+    const { user, calls } = renderFeedback({ email: "prop@example.com" });
+    await user.type(message(), "Hello");
+    await user.click(send());
+    expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(calls.post).toHaveBeenCalledTimes(1);
   });
 
   test("WEB-06 sent shows its screen with a link to the post, and Done closes", async () => {
@@ -473,9 +544,9 @@ describe("Feedback & Bugs", () => {
     await user.type(message(), " again");
     await user.type(email(), ".au");
     await user.click(screen.getByRole("button", { name: "Remove image" }));
-    fireEvent.dragOver(message(), { dataTransfer: { files: [] } });
+    fireEvent.dragOver(message(), fileDrag());
     expect.soft(screen.queryByText("Drop image")).not.toBeInTheDocument();
-    fireEvent.drop(message(), { dataTransfer: { files: [gif()] } });
+    fireEvent.drop(message(), fileDrag(gif()));
     await pasteFile(user, gif());
     await user.upload(screen.getByLabelText("Image"), gif());
 
@@ -536,6 +607,28 @@ describe("Feedback & Bugs", () => {
     expect(csv).toHaveTextContent("14");
     expect(csv).toBeEnabled();
     expect(screen.getByRole("button", { name: "Send mine anyway" })).toBeInTheDocument();
+  });
+
+  test("WEB-03 a failed Vote says so until I press Vote again, and Done waits for the pending Vote", async () => {
+    const { user, calls, onOpenChange } = renderFeedback({ matches: () => SAMPLE_MATCHES });
+    const vote = pending<void>();
+    calls.vote.mockReturnValueOnce(vote.promise);
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    const csv = await screen.findByRole("button", { name: "Vote on Export a board to CSV" });
+    await user.click(csv);
+    expect.soft(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect.soft(onOpenChange).not.toHaveBeenCalled();
+
+    await settle(() => vote.refuse(new Error("offline")));
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save your Vote. Try again.");
+
+    await user.click(csv);
+    expect(calls.vote).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   test("WEB-06 the line about a dropped post goes away when I send new text", async () => {

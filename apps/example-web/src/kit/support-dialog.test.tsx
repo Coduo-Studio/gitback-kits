@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { createFakeClient, type NextAnswer } from "./fake-client.ts";
-import { FeedbackDialog } from "./feedback-dialog.tsx";
-import { SupportDialog } from "./support-dialog.tsx";
+import { MESSAGE_MAX_LENGTH, type SupportAnswer } from "./client";
+import { createFakeClient, type NextAnswer } from "./fake-client";
+import { FeedbackDialog } from "./feedback-dialog";
+import { SupportDialog } from "./support-dialog";
 
 function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswer?: NextAnswer; email?: string } = {}) {
   const client = createFakeClient();
@@ -60,6 +61,36 @@ describe("Support", () => {
     expect(await screen.findByText("We’ll reply to maya@example.com.")).toBeInTheDocument();
     expect(sendToSupport).toHaveBeenCalledTimes(2);
     expect(sendToSupport).toHaveBeenLastCalledWith({ message: "I was charged twice this month.", email: "maya@example.com" });
+  });
+
+  test("WEB-05 typing stops at the longest message", async () => {
+    const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
+    await user.click(message());
+    await user.paste("a".repeat(MESSAGE_MAX_LENGTH - 1));
+    await user.type(message(), "bc");
+    const longest = `${"a".repeat(MESSAGE_MAX_LENGTH - 1)}b`;
+    expect.soft(message()).toHaveValue(longest);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("heading", { name: "Message sent" });
+    expect(sendToSupport).toHaveBeenCalledWith({ message: longest, email: "maya@example.com" });
+  });
+
+  test("WEB-06 while a Support send is in flight the message and email stay as they were sent", async () => {
+    const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
+    let answer!: (value: SupportAnswer) => void;
+    sendToSupport.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(message(), " again");
+    await user.type(emailField(), ".au");
+    expect.soft(message()).toHaveValue("Help");
+    expect.soft(emailField()).toHaveValue("maya@example.com");
+
+    expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
+
+    await act(async () => answer({ kind: "failed" }));
+    await user.type(message(), " again");
+    expect(message()).toHaveValue("Help again");
   });
 
   test("WEB-04 an email sent to Support fills Feedback & Bugs the next time it opens", async () => {

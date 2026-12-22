@@ -4,10 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { GitbackKitClient, KitMatch, KitPost, PostAnswer, PostType } from "./client.ts";
-import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image.ts";
-import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts.tsx";
-import { rememberedEmail, rememberEmail } from "./storage.ts";
+import {
+  MATCHES_QUERY_MAX_LENGTH,
+  MESSAGE_MAX_LENGTH,
+  type GitbackKitClient,
+  type KitMatch,
+  type KitPost,
+  type PostAnswer,
+  type PostType,
+} from "./client";
+import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image";
+import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { rememberedEmail, rememberEmail } from "./storage";
 
 export type FeedbackDialogProps = {
   open: boolean;
@@ -29,8 +37,12 @@ const SEND_LINES = {
   dropped: "Couldn't send this. Try rewording it.",
 };
 
+const VOTE_FAILED_LINE = "Couldn't save your Vote. Try again.";
+
 type SendError = keyof typeof SEND_LINES;
 type Step = { name: "write" } | { name: "matches"; matches: KitMatch[] } | { name: "sent"; url: string } | { name: "held" };
+
+const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 function flipped(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   const next = new Set(ids);
@@ -61,6 +73,7 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
   const [busy, setBusy] = useState(false);
   const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
   const [voting, setVoting] = useState<ReadonlySet<string>>(new Set());
+  const [voteFailed, setVoteFailed] = useState(false);
   const [votesBeforeMine, setVotesBeforeMine] = useState<ReadonlyMap<string, number>>(new Map());
   const opening = useRef(new AbortController());
   const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
@@ -105,10 +118,11 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
     const { signal: closed } = opening.current;
     setSendError(null);
     setBusy(true);
-    const matches = await client.findMatches(text.trim()).catch(() => []);
+    const matches = await client.findMatches(text.trim().slice(0, MATCHES_QUERY_MAX_LENGTH)).catch(() => []);
     setBusy(false);
     if (closed.aborted) return;
     if (matches.length === 0) return post();
+    setVoteFailed(false);
     setStep({ name: "matches", matches: matches.map((match) => ({ ...match, votes: votesBeforeMine.get(match.id) ?? match.votes })) });
   };
 
@@ -117,10 +131,14 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
 
   const toggleVote = async ({ id, votes }: KitMatch) => {
     const wasVoted = voted.has(id);
+    setVoteFailed(false);
     setVotesBeforeMine((current) => new Map(current).set(id, votes));
     flipVote(id);
     flipVoting(id);
-    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => flipVote(id));
+    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => {
+      flipVote(id);
+      setVoteFailed(true);
+    });
     flipVoting(id);
   };
 
@@ -148,6 +166,7 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
         matches={step.matches}
         voted={voted}
         voting={voting}
+        voteFailed={voteFailed}
         onToggleVote={toggleVote}
         onBack={unlessBusy(() => setStep({ name: "write" }))}
         onPost={post}
@@ -252,17 +271,20 @@ function WriteStep(props: WriteStepProps) {
 function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, imageRefused, device, busy }: WriteStepProps) {
   const [dragging, setDragging] = useState(false);
   const dragOver = (event: DragEvent) => {
+    if (!carriesFiles(event)) return;
     event.preventDefault();
     setDragging(!busy);
   };
   const drop = (event: DragEvent) => {
+    if (!carriesFiles(event)) return;
     event.preventDefault();
     setDragging(false);
     onAttach(event.dataTransfer.files[0]);
   };
   const paste = (event: ClipboardEvent) => {
     const file = event.clipboardData.files[0];
-    if (!file) return;
+    const hasText = event.clipboardData.getData("text/plain") !== "";
+    if (!file || hasText) return;
     event.preventDefault();
     onAttach(file);
   };
@@ -277,6 +299,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
         aria-label="Message"
         placeholder={placeholder}
         value={text}
+        maxLength={MESSAGE_MAX_LENGTH}
         readOnly={busy}
         onChange={(event) => onText(event.target.value)}
         onPaste={paste}
@@ -331,6 +354,7 @@ type MatchesStepProps = {
   matches: KitMatch[];
   voted: ReadonlySet<string>;
   voting: ReadonlySet<string>;
+  voteFailed: boolean;
   onToggleVote: (match: KitMatch) => void;
   onBack: () => void;
   onPost: () => void;
@@ -338,12 +362,12 @@ type MatchesStepProps = {
   busy: boolean;
 };
 
-function MatchesStep({ matches, voted, voting, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
+function MatchesStep({ matches, voted, voting, voteFailed, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
   const anyVote = matches.some((match) => voted.has(match.id));
   return (
     <div className="flex flex-col gap-4">
       <DialogTitle className="text-lg leading-6 font-semibold">Someone asked this already</DialogTitle>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex max-h-70 flex-col gap-2 overflow-y-auto">
         {matches.map((match) => (
           <li key={match.id} className="flex items-center gap-3 rounded-lg border p-3">
             <Button
@@ -358,15 +382,16 @@ function MatchesStep({ matches, voted, voting, onToggleVote, onBack, onPost, onD
               <ChevronUpIcon aria-hidden />
               {match.votes + (voted.has(match.id) ? 1 : 0)}
             </Button>
-            <span className="text-sm font-medium">{match.title}</span>
+            <span className="min-w-0 text-sm font-medium wrap-anywhere">{match.title}</span>
           </li>
         ))}
       </ul>
+      {voteFailed && <AlertLine>{VOTE_FAILED_LINE}</AlertLine>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="lg" className="h-10 px-4" aria-disabled={busy} onClick={onBack}>
           Back
         </Button>
-        <Button type="button" size="lg" className="h-10 px-4" disabled={busy} onClick={anyVote ? onDone : onPost}>
+        <Button type="button" size="lg" className="h-10 px-4" disabled={busy || voting.size > 0} onClick={anyVote ? onDone : onPost}>
           {anyVote ? "Done" : "Send mine anyway"}
         </Button>
       </div>

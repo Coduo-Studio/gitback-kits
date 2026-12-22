@@ -1,3 +1,6 @@
+export const MESSAGE_MAX_LENGTH = 5000;
+export const MATCHES_QUERY_MAX_LENGTH = 500;
+
 export type PostType = "feature" | "bug" | "feedback";
 
 export type KitMatch = { id: string; title: string; votes: number };
