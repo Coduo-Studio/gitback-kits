@@ -21,6 +21,7 @@ VITE_GITBACK_KEY=<your publishable key> pnpm --filter gitback-kits-example-web d
 ## Copy into your app
 
 - `src/kit/` except `fake-client.ts` and the tests.
+- `packages/core`, which the kit imports as `@gitback/core`. It is not on npm yet.
 - Your own shadcn `dialog`, `button`, `textarea` and `input` from `src/components/ui/`.
 
 Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. The reply email is remembered in `localStorage` under `gitback.replyEmail`; `email` fills it when nothing is stored.

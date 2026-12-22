@@ -1,4 +1,4 @@
-import { MAX_POST_LENGTH, MAX_QUERY_LENGTH, MAX_TITLE_LENGTH, titleAndBody, type FeedbackMatch as Match, type GitbackClient } from "@gitback/core";
+import type { FeedbackMatch as Match, GitbackClient } from "@gitback/core";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BoardLink } from "./BoardLink";
@@ -9,8 +9,9 @@ import { Action, Dialog, FailedStep, FailureLine, Field, Footer, HeldStep, Well 
 export const FEEDBACK_TITLE = "What would make this better?";
 export const ASKED_ALREADY_TITLE = "Someone asked this already";
 export const POSTED_TITLE = "Posted";
-export const FEEDBACK_BODY_MAX_LENGTH = MAX_POST_LENGTH;
-export { MAX_TITLE_LENGTH };
+export const MAX_QUERY_LENGTH = 500;
+export const MAX_TITLE_LENGTH = 200;
+export const FEEDBACK_BODY_MAX_LENGTH = 5000;
 const MATCH_LIST_MAX_HEIGHT = 280;
 
 type Step =
@@ -19,6 +20,24 @@ type Step =
   | { kind: "failed"; failure: FailureKind; retry: "send" | "post" }
   | { kind: "posted"; title: string; link?: string }
   | { kind: "held" };
+
+const ELLIPSIS = "…";
+const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
+
+function clippedTitle(line: string) {
+  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).replace(TRAILING_HIGH_SURROGATE, "");
+  const lastSpace = room.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`;
+}
+
+function titleAndBody(text: string) {
+  const whole = text.trim();
+  const [firstLine = "", ...rest] = whole.split("\n");
+  const title = firstLine.trim();
+  if (title.length > MAX_TITLE_LENGTH) return { title: clippedTitle(title), body: whole };
+  const body = rest.join("\n").trim();
+  return body ? { title, body } : { title };
+}
 
 const totalVotes = (match: Match) => match.votes.web + match.votes.app;
 

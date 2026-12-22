@@ -1,4 +1,4 @@
-import { MAX_QUERY_LENGTH, titleAndBody, type GitbackClient } from "@gitback/core";
+import { matchQuery, titleAndBody, type GitbackClient } from "@gitback/core";
 import type { GitbackKitClient, KitPost } from "./client.ts";
 
 const UNKNOWN_DEVICE = "unknown";
@@ -12,7 +12,7 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
 
   return {
     findMatches: async (text) => {
-      const result = await gitback["feedback-matches"]({ q: text.trim().slice(0, MAX_QUERY_LENGTH) });
+      const result = await gitback["feedback-matches"]({ q: matchQuery(text) });
       if (!result.ok) throw new Error(result.error.message);
       return result.data.matches.map(({ id, title, votes }) => ({ id, title, votes: votes.web + votes.app }));
     },

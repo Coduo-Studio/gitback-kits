@@ -1,4 +1,4 @@
-import { createGitbackClient, INSTALL_ID_STORAGE_KEY } from "@gitback/core";
+import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_QUERY_LENGTH } from "@gitback/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -64,6 +64,12 @@ describe("the real client", () => {
     const match = { id: "D_9", number: 9, title: "Dark mode", kind: "feature", votes: { web: 3, app: 2 } };
     const { client } = kitClient({ "GET /feedback/matches": { status: 200, body: { matches: [match] } } });
     expect(await client.findMatches("dark")).toEqual([{ id: "D_9", title: "Dark mode", votes: 5 }]);
+  });
+
+  test("WEB-08 a long text whose limit falls inside an emoji is still searched for matches", async () => {
+    const { client, sent } = kitClient({});
+    expect(await client.findMatches(`${"a".repeat(MAX_QUERY_LENGTH - 1)}😀 more`)).toEqual([]);
+    expect(sent.map(({ call }) => call)).toEqual(["GET /feedback/matches"]);
   });
 
   test("WEB-08 a refused match search or Vote rejects, so the dialog takes the Vote back", async () => {

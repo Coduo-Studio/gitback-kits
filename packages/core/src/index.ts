@@ -78,8 +78,12 @@ export const MAX_SUPPORT_MESSAGE_LENGTH = 10_000;
 const ELLIPSIS = "…";
 const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
+const cutWithoutSplittingEmoji = (text: string, length: number) => text.slice(0, length).replace(TRAILING_HIGH_SURROGATE, "");
+
+export const matchQuery = (text: string): string => cutWithoutSplittingEmoji(text.trim(), MAX_QUERY_LENGTH);
+
 function clippedTitle(line: string): string {
-  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).replace(TRAILING_HIGH_SURROGATE, "");
+  const room = cutWithoutSplittingEmoji(line, MAX_TITLE_LENGTH - ELLIPSIS.length);
   const lastSpace = room.lastIndexOf(" ");
   return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`;
 }
