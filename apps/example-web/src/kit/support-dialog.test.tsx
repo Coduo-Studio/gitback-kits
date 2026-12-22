@@ -1,0 +1,107 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test, vi } from "vitest";
+import { MESSAGE_MAX_LENGTH, type SupportAnswer } from "./client";
+import { createFakeClient, type NextAnswer } from "./fake-client";
+import { FeedbackDialog } from "./feedback-dialog";
+import { SupportDialog } from "./support-dialog";
+
+function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswer?: NextAnswer; email?: string } = {}) {
+  const client = createFakeClient();
+  client.nextAnswer = nextAnswer;
+  const sendToSupport = vi.spyOn(client, "sendToSupport");
+  const onOpenChange = vi.fn();
+  const user = userEvent.setup();
+  const view = render(<SupportDialog open onOpenChange={onOpenChange} client={client} email={email} />);
+  return { client, sendToSupport, onOpenChange, user, view };
+}
+
+const message = () => screen.getByRole("textbox", { name: "Message" });
+const emailField = () => screen.getByRole("textbox", { name: "Your email" });
+
+describe("Support", () => {
+  test("WEB-05 Support cannot be sent without a message and an email", async () => {
+    const { user, sendToSupport } = renderSupport();
+    expect(message()).toHaveAttribute("placeholder", "How can we help?");
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.type(message(), "I was charged twice this month.");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.type(emailField(), "maya@example.com");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await user.clear(message());
+    await user.type(emailField(), "{Enter}");
+    expect(sendToSupport).not.toHaveBeenCalled();
+  });
+
+  test("WEB-05 after sending it names the address the reply goes to", async () => {
+    const { user, sendToSupport, onOpenChange } = renderSupport({ email: "maya@example.com" });
+    expect(emailField()).toHaveValue("maya@example.com");
+    await user.type(message(), "I was charged twice this month.");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
+    expect(screen.getByText("We’ll reply to maya@example.com.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(sendToSupport).toHaveBeenCalledWith({ message: "I was charged twice this month.", email: "maya@example.com" });
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  test("WEB-06 a failed Support send keeps the message and email, and Try again sends them", async () => {
+    const { user, sendToSupport, client } = renderSupport({ nextAnswer: "failed" });
+    await user.type(message(), "I was charged twice this month.");
+    await user.type(emailField(), "maya@example.com");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't send. Try again.");
+    expect(message()).toHaveValue("I was charged twice this month.");
+    expect(emailField()).toHaveValue("maya@example.com");
+
+    client.nextAnswer = "sent";
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("We’ll reply to maya@example.com.")).toBeInTheDocument();
+    expect(sendToSupport).toHaveBeenCalledTimes(2);
+    expect(sendToSupport).toHaveBeenLastCalledWith({ message: "I was charged twice this month.", email: "maya@example.com" });
+  });
+
+  test("WEB-05 typing stops at the longest message", async () => {
+    const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
+    await user.click(message());
+    await user.paste("a".repeat(MESSAGE_MAX_LENGTH - 1));
+    await user.type(message(), "bc");
+    const longest = `${"a".repeat(MESSAGE_MAX_LENGTH - 1)}b`;
+    expect.soft(message()).toHaveValue(longest);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("heading", { name: "Message sent" });
+    expect(sendToSupport).toHaveBeenCalledWith({ message: longest, email: "maya@example.com" });
+  });
+
+  test("WEB-06 while a Support send is in flight the message and email stay as they were sent", async () => {
+    const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
+    let answer!: (value: SupportAnswer) => void;
+    sendToSupport.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(message(), " again");
+    await user.type(emailField(), ".au");
+    expect.soft(message()).toHaveValue("Help");
+    expect.soft(emailField()).toHaveValue("maya@example.com");
+
+    expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
+
+    await act(async () => answer({ kind: "failed" }));
+    await user.type(message(), " again");
+    expect(message()).toHaveValue("Help again");
+  });
+
+  test("WEB-04 an email sent to Support fills Feedback & Bugs the next time it opens", async () => {
+    const { user, view, sendToSupport } = renderSupport();
+    await user.type(message(), "Help");
+    await user.type(emailField(), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("heading", { name: "Message sent" });
+    expect(sendToSupport).toHaveBeenCalledWith({ message: "Help", email: "sam@example.com" });
+    view.unmount();
+    render(<FeedbackDialog open onOpenChange={vi.fn()} client={createFakeClient()} appVersion="1" os="x" />);
+    expect(screen.getByRole("textbox", { name: "Email for replies, optional" })).toHaveValue("sam@example.com");
+  });
+});
