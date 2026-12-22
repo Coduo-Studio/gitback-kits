@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { CheckIcon, ChevronUpIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
-import { matchQuery, MAX_POST_LENGTH } from "@gitback/core";
+import { isEmail, matchQuery, MAX_POST_LENGTH } from "@gitback/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { GitbackKitClient, KitMatch, KitPost, PostAnswer, PostType } from "./client";
 import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image";
-import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
 import { rememberedEmail, rememberEmail } from "./storage";
 
 export type FeedbackDialogProps = {
@@ -62,12 +62,13 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
   const [email, setEmail] = useState(() => rememberedEmail(emailProp));
   const [image, setImage] = useState<AttachedImage | null>(null);
   const [imageRefused, setImageRefused] = useState(false);
+  const [emailRefused, setEmailRefused] = useState(false);
   const [sendError, setSendError] = useState<SendError | null>(null);
   const [busy, setBusy] = useState(false);
   const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
   const [voting, setVoting] = useState<ReadonlySet<string>>(new Set());
   const [voteFailed, setVoteFailed] = useState(false);
-  const [votesBeforeMine, setVotesBeforeMine] = useState<ReadonlyMap<string, number>>(new Map());
+  const [answeredVotes, setAnsweredVotes] = useState<ReadonlyMap<string, number>>(new Map());
   const opening = useRef(new AbortController());
   const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
 
@@ -107,6 +108,9 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
   };
 
   const send = async () => {
+    const refused = email.trim() !== "" && !isEmail(email.trim());
+    setEmailRefused(refused);
+    if (refused) return;
     if (sendError === "failed") return post();
     const { signal: closed } = opening.current;
     setSendError(null);
@@ -116,23 +120,31 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
     if (closed.aborted) return;
     if (matches.length === 0) return post();
     setVoteFailed(false);
-    setStep({ name: "matches", matches: matches.map((match) => ({ ...match, votes: votesBeforeMine.get(match.id) ?? match.votes })) });
+    setStep({ name: "matches", matches });
   };
 
   const flipVote = (id: string) => setVoted((current) => flipped(current, id));
   const flipVoting = (id: string) => setVoting((current) => flipped(current, id));
 
-  const toggleVote = async ({ id, votes }: KitMatch) => {
+  const toggleVote = async ({ id }: KitMatch) => {
     const wasVoted = voted.has(id);
     setVoteFailed(false);
-    setVotesBeforeMine((current) => new Map(current).set(id, votes));
     flipVote(id);
     flipVoting(id);
-    await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => {
+    try {
+      const votes = await (wasVoted ? client.removeVote(id) : client.vote(id));
+      setAnsweredVotes((current) => new Map(current).set(id, votes));
+    } catch {
       flipVote(id);
       setVoteFailed(true);
-    });
+    }
     flipVoting(id);
+  };
+
+  const shownVotes = ({ id, votes }: KitMatch) => {
+    const settled = answeredVotes.get(id) ?? votes;
+    if (!voting.has(id)) return settled;
+    return voted.has(id) ? settled + 1 : settled - 1;
   };
 
   const unlessBusy =
@@ -157,6 +169,7 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
     return (
       <MatchesStep
         matches={step.matches}
+        shownVotes={shownVotes}
         voted={voted}
         voting={voting}
         voteFailed={voteFailed}
@@ -185,6 +198,7 @@ function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }:
       onRemoveImage={unlessBusy(removeImage)}
       imageRefused={imageRefused}
       device={type === "bug" ? `v${appVersion} · ${os}` : null}
+      emailRefused={emailRefused}
       sendError={sendError}
       busy={busy}
       onSend={send}
@@ -205,6 +219,7 @@ type WriteStepProps = {
   onRemoveImage: () => void;
   imageRefused: boolean;
   device: string | null;
+  emailRefused: boolean;
   sendError: SendError | null;
   busy: boolean;
   onSend: () => void;
@@ -212,12 +227,13 @@ type WriteStepProps = {
 
 function WriteStep(props: WriteStepProps) {
   const ready = props.text.trim() !== "" && !props.busy;
+  const errorLine = props.emailRefused ? CHECK_EMAIL_LINE : props.sendError && SEND_LINES[props.sendError];
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (ready) props.onSend();
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3.5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-3.5">
       <DialogTitle className="text-lg leading-6 font-semibold">Feedback &amp; Bugs</DialogTitle>
       <div role="group" aria-label="Type" className="flex flex-wrap gap-2">
         {TYPES.map((t) => (
@@ -245,7 +261,7 @@ function WriteStep(props: WriteStepProps) {
         onChange={(event) => props.onEmail(event.target.value)}
         className="h-10"
       />
-      {props.sendError && <AlertLine>{SEND_LINES[props.sendError]}</AlertLine>}
+      {errorLine && <AlertLine>{errorLine}</AlertLine>}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
           <Button type="button" variant="outline" size="lg" className="h-10 px-4">
@@ -347,6 +363,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
 
 type MatchesStepProps = {
   matches: KitMatch[];
+  shownVotes: (match: KitMatch) => number;
   voted: ReadonlySet<string>;
   voting: ReadonlySet<string>;
   voteFailed: boolean;
@@ -357,7 +374,7 @@ type MatchesStepProps = {
   busy: boolean;
 };
 
-function MatchesStep({ matches, voted, voting, voteFailed, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
+function MatchesStep({ matches, shownVotes, voted, voting, voteFailed, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
   const anyVote = matches.some((match) => voted.has(match.id));
   return (
     <div className="flex flex-col gap-4">
@@ -375,7 +392,7 @@ function MatchesStep({ matches, voted, voting, voteFailed, onToggleVote, onBack,
               onClick={() => onToggleVote(match)}
             >
               <ChevronUpIcon aria-hidden />
-              {match.votes + (voted.has(match.id) ? 1 : 0)}
+              {shownVotes(match)}
             </Button>
             <span className="min-w-0 text-sm font-medium wrap-anywhere">{match.title}</span>
           </li>

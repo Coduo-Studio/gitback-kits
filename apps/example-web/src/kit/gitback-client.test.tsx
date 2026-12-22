@@ -1,4 +1,4 @@
-import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_QUERY_LENGTH } from "@gitback/core";
+import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, MAX_QUERY_LENGTH } from "@gitback/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -81,6 +81,21 @@ describe("the real client", () => {
     await expect(client.findMatches("dark")).rejects.toThrow("Refused");
     await expect(client.vote("D_9")).rejects.toThrow("Refused");
     await expect(client.removeVote("D_9")).rejects.toThrow("Refused");
+  });
+
+  test("WEB-08 Vote and taking it back answer the server's own count, web and app Votes together", async () => {
+    const answer = (voted: boolean, app: number) => ({ status: 200, body: { subjectId: "D_9", voted, votes: { web: 3, app } } });
+    const { client } = kitClient({ "POST /votes": answer(true, 3), "DELETE /votes": answer(false, 2) });
+    expect(await client.vote("D_9")).toBe(6);
+    expect(await client.removeVote("D_9")).toBe(5);
+  });
+
+  test("WEB-08 a bug's long OS and app version are cut to what the API takes, without splitting an emoji", async () => {
+    const { client, sent } = kitClient({ "POST /bugs": WRITTEN });
+    const os = "o".repeat(MAX_OS_LENGTH - 1);
+    const appVersion = "1".repeat(MAX_APP_VERSION_LENGTH - 1);
+    await client.post({ type: "bug", text: "Hi", os: `${os}😀 more`, appVersion: `${appVersion}😀 more` });
+    expect(sent.map(({ body }) => body)).toEqual([{ text: "Hi", os, appVersion, installId: INSTALL_ID }]);
   });
 
   test.each([

@@ -48,8 +48,8 @@ Support works only on a claimed Board of a private repo with Support on. Anywher
 `GitbackKitClient` in `src/kit/client.ts` has five operations:
 
 - `findMatches(text)` gets at most 500 characters and returns items someone asked already, each with `id`, `title` and its Vote count. Return `[]` for none.
-- `vote(id)` and `removeVote(id)`. The dialog counts the Vote at once and takes it back with one line if the promise rejects.
-- `post({ type, text, email?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. `appVersion` and `os` come only with a bug. A rejected promise counts as failed.
+- `vote(id)` and `removeVote(id)` answer the item's new Vote count. The dialog counts the Vote at once, shows your number when it arrives, and takes the Vote back with one line if the promise rejects.
+- `post({ type, text, email?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
 - `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed", reason? }`.
 
-The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.
+Both dialogs check the email with `isEmail` from `@gitback/core` before they send. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.

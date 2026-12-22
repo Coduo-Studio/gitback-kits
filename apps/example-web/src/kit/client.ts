@@ -23,8 +23,8 @@ export type SupportAnswer = { kind: "sent" } | FailedAnswer;
 
 export type GitbackKitClient = {
   findMatches(text: string): Promise<KitMatch[]>;
-  vote(matchId: string): Promise<void>;
-  removeVote(matchId: string): Promise<void>;
+  vote(matchId: string): Promise<number>;
+  removeVote(matchId: string): Promise<number>;
   post(post: KitPost): Promise<PostAnswer>;
   sendToSupport(message: SupportMessage): Promise<SupportAnswer>;
 };

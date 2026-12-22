@@ -49,7 +49,7 @@ test("BUG-01 I send a bug and it carries the screenshot taken before the sheet o
   expect(await sent?.text()).toBe("png bytes");
 });
 
-test("BUG-01 the sent view links to the new Issue on the Board", async () => {
+test("BUG-01 the sent view links to the post on the Board", async () => {
   const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   const { user } = await openBugReport();
   await describeBug("The checkout button does nothing");

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogTitle } from "@/components/ui/dialog";
 
 export const SEND_FAILED_LINE = "Couldn't send. Try again.";
+export const CHECK_EMAIL_LINE = "Check your email address.";
 
 export function DoneStep({
   icon,

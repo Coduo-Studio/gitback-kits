@@ -74,11 +74,19 @@ export const MAX_QUERY_LENGTH = 500;
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_POST_LENGTH = 5000;
 export const MAX_SUPPORT_MESSAGE_LENGTH = 10_000;
+export const MAX_APP_VERSION_LENGTH = 50;
+export const MAX_OS_LENGTH = 100;
+export const MAX_EMAIL_LENGTH = 254;
+export const EMAIL_PATTERN = new RegExp(
+  String.raw`^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`,
+);
+
+export const isEmail = (text: string): boolean => text.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(text);
 
 const ELLIPSIS = "…";
 const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
-const cutWithoutSplittingEmoji = (text: string, length: number) => text.slice(0, length).replace(TRAILING_HIGH_SURROGATE, "");
+export const cutWithoutSplittingEmoji = (text: string, length: number): string => text.slice(0, length).replace(TRAILING_HIGH_SURROGATE, "");
 
 export const matchQuery = (text: string): string => cutWithoutSplittingEmoji(text.trim(), MAX_QUERY_LENGTH);
 
