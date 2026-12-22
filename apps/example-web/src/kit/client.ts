@@ -1,5 +1,4 @@
-export const MESSAGE_MAX_LENGTH = 5000;
-export const MATCHES_QUERY_MAX_LENGTH = 500;
+import type { GitbackErrorKind } from "@gitback/core";
 
 export type PostType = "feature" | "bug" | "feedback";
 
@@ -14,16 +13,18 @@ export type KitPost = {
   os?: string;
 };
 
-export type PostAnswer = { kind: "written"; url: string } | { kind: "held" } | { kind: "dropped" } | { kind: "failed" };
+export type FailedAnswer = { kind: "failed"; reason?: GitbackErrorKind };
+
+export type PostAnswer = { kind: "written"; url?: string } | { kind: "held" } | { kind: "dropped" } | FailedAnswer;
 
 export type SupportMessage = { message: string; email: string };
 
-export type SupportAnswer = { kind: "sent" } | { kind: "failed" };
+export type SupportAnswer = { kind: "sent" } | FailedAnswer;
 
 export type GitbackKitClient = {
   findMatches(text: string): Promise<KitMatch[]>;
-  vote(matchId: string): Promise<void>;
-  removeVote(matchId: string): Promise<void>;
+  vote(matchId: string): Promise<number>;
+  removeVote(matchId: string): Promise<number>;
   post(post: KitPost): Promise<PostAnswer>;
   sendToSupport(message: SupportMessage): Promise<SupportAnswer>;
 };

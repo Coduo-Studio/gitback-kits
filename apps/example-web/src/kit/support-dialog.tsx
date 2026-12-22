@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { CheckIcon } from "lucide-react";
+import { isEmail, MAX_SUPPORT_MESSAGE_LENGTH } from "@gitback/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { MESSAGE_MAX_LENGTH, type GitbackKitClient, type SupportAnswer } from "./client";
-import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import type { GitbackKitClient, SupportAnswer } from "./client";
+import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
 import { rememberedEmail, rememberEmail } from "./storage";
 
 export type SupportDialogProps = {
@@ -29,15 +30,18 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
   const [text, setText] = useState("");
   const [email, setEmail] = useState(() => rememberedEmail(emailProp));
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [emailRefused, setEmailRefused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const ready = text.trim() !== "" && email.includes("@") && !busy;
+  const ready = text.trim() !== "" && email.trim() !== "" && !busy;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
-    setBusy(true);
     const replyTo = email.trim();
+    setEmailRefused(!isEmail(replyTo));
+    if (!isEmail(replyTo)) return;
+    setBusy(true);
     const answer: SupportAnswer = await client.sendToSupport({ message: text.trim(), email: replyTo }).catch(() => ({ kind: "failed" }));
     setBusy(false);
     setFailed(answer.kind === "failed");
@@ -49,18 +53,18 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
   if (sentTo !== null) return <DoneStep icon={<CheckIcon />} title="Message sent" line={`We’ll reply to ${sentTo}.`} onDone={close} />;
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3.5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-3.5">
       <DialogTitle className="text-lg leading-6 font-semibold">Support</DialogTitle>
       <Textarea
         aria-label="Message"
         placeholder="How can we help?"
         value={text}
-        maxLength={MESSAGE_MAX_LENGTH}
+        maxLength={MAX_SUPPORT_MESSAGE_LENGTH}
         readOnly={busy}
         onChange={(event) => setText(event.target.value)}
         className="h-35 resize-none p-3 [field-sizing:fixed]"
       />
-      {failed && <AlertLine>{SEND_FAILED_LINE}</AlertLine>}
+      {(emailRefused || failed) && <AlertLine>{emailRefused ? CHECK_EMAIL_LINE : SEND_FAILED_LINE}</AlertLine>}
       <div className="flex gap-2">
         <Input
           type="email"

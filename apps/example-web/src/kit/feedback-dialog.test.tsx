@@ -1,11 +1,12 @@
+import { MAX_POST_LENGTH, MAX_QUERY_LENGTH } from "@gitback/core";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createFakeClient, SAMPLE_MATCHES, type NextAnswer } from "./fake-client";
 import { FeedbackDialog } from "./feedback-dialog";
-import { EMAIL_NOT_REMEMBERED_WARNING } from "./storage";
+import { EMAIL_NOT_REMEMBERED_WARNING, REPLY_EMAIL_STORAGE_KEY } from "./storage";
 import { SupportDialog } from "./support-dialog";
-import { MATCHES_QUERY_MAX_LENGTH, MESSAGE_MAX_LENGTH, type KitMatch, type PostAnswer } from "./client";
+import type { KitMatch, PostAnswer } from "./client";
 
 const EXPORT_IDEA = "Let me export a board to CSV so I can share it with people outside the team.";
 const BUG_TEXT = "Dragging a card to another column puts it back after a second.";
@@ -300,6 +301,8 @@ describe("Feedback & Bugs", () => {
     calls.findMatches
       .mockResolvedValueOnce([csvMatch])
       .mockResolvedValueOnce([{ ...csvMatch, votes: csvMatch.votes + mineInAnswer }]);
+    calls.vote.mockResolvedValueOnce(15);
+    calls.removeVote.mockResolvedValueOnce(14);
     const csv = () => screen.findByRole("button", { name: "Vote on Export a board to CSV" });
     await user.type(message(), EXPORT_IDEA);
     await user.click(send());
@@ -318,6 +321,44 @@ describe("Feedback & Bugs", () => {
     expect(await csv()).toHaveTextContent("14");
     expect(calls.vote).toHaveBeenCalledTimes(1);
     expect(calls.removeVote).toHaveBeenCalledWith("export-csv");
+  });
+
+  test("WEB-03 the count moves at once, then shows the server's number once the Vote is answered", async () => {
+    const { user, calls } = renderFeedback({ matches: () => SAMPLE_MATCHES });
+    const vote = pending<number>();
+    calls.vote.mockReturnValueOnce(vote.promise);
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    const csv = await screen.findByRole("button", { name: "Vote on Export a board to CSV" });
+    await user.click(csv);
+    expect(csv).toHaveTextContent("15");
+    await settle(() => vote.answer(20));
+    expect(csv).toHaveTextContent("20");
+    expect(csv).toHaveAttribute("aria-pressed", "true");
+    expect(calls.vote).toHaveBeenCalledExactlyOnceWith("export-csv");
+  });
+
+  test("WEB-03 after I reopen the dialog, a Vote on an item I had voted on counts once", async () => {
+    const { user, calls, client, view } = renderFeedback({ matches: () => SAMPLE_MATCHES });
+    const voteOnCsv = async () => {
+      await user.type(message(), EXPORT_IDEA);
+      await user.click(send());
+      const csv = await screen.findByRole("button", { name: "Vote on Export a board to CSV" });
+      await user.click(csv);
+      expect(csv).toHaveTextContent("15");
+      return csv;
+    };
+    const dialog = (open: boolean) => (
+      <FeedbackDialog open={open} onOpenChange={vi.fn()} client={client} appVersion="1.4.2" os="macOS 27.2" />
+    );
+    await voteOnCsv();
+    view.rerender(dialog(false));
+    view.rerender(dialog(true));
+    const csv = await voteOnCsv();
+    await user.click(csv);
+    expect(csv).toHaveTextContent("14");
+    expect(calls.vote).toHaveBeenCalledTimes(2);
+    expect(calls.removeVote).toHaveBeenCalledTimes(1);
   });
 
   test("WEB-03 a Vote on one match does not stop me sending a new text that finds another", async () => {
@@ -340,13 +381,13 @@ describe("Feedback & Bugs", () => {
   test("WEB-03 typing stops at the longest message the API takes, and the matches query is cut to its own limit", async () => {
     const { user, calls } = renderFeedback();
     await user.click(message());
-    await user.paste("a".repeat(MESSAGE_MAX_LENGTH - 1));
+    await user.paste("a".repeat(MAX_POST_LENGTH - 1));
     await user.type(message(), "bc");
-    const longest = `${"a".repeat(MESSAGE_MAX_LENGTH - 1)}b`;
+    const longest = `${"a".repeat(MAX_POST_LENGTH - 1)}b`;
     expect.soft(message()).toHaveValue(longest);
     await user.click(send());
     await screen.findByRole("heading", { name: "Feature request sent" });
-    expect.soft(calls.findMatches).toHaveBeenCalledWith("a".repeat(MATCHES_QUERY_MAX_LENGTH));
+    expect.soft(calls.findMatches).toHaveBeenCalledWith("a".repeat(MAX_QUERY_LENGTH));
     expect(calls.post).toHaveBeenCalledWith({ type: "feature", text: longest });
   });
 
@@ -416,6 +457,39 @@ describe("Feedback & Bugs", () => {
 
     render(<SupportDialog open onOpenChange={vi.fn()} client={createFakeClient()} />);
     expect(screen.getByRole("textbox", { name: "Your email" })).toHaveValue("maya@example.com");
+  });
+
+  test.each(["maya@work", "maya"])("WEB-04 an email the API refuses (%s) is not sent and says so, until I correct it", async (refused) => {
+    const { user, calls } = renderFeedback();
+    await user.type(message(), "Hello");
+    await user.type(email(), refused);
+    await user.click(send());
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your email address.");
+    expect(calls.findMatches).not.toHaveBeenCalled();
+    expect(calls.post).not.toHaveBeenCalled();
+
+    await user.clear(email());
+    await user.type(email(), "maya@example.com");
+    await user.click(send());
+    await screen.findByRole("heading", { name: "Feature request sent" });
+    expect(calls.post.mock.calls).toEqual([[{ type: "feature", text: "Hello", email: "maya@example.com" }]]);
+  });
+
+  test("WEB-04 a remembered email the API refuses is not sent, and Try again checks the email too", async () => {
+    window.localStorage.setItem(REPLY_EMAIL_STORAGE_KEY, "maya@work");
+    const { user, calls } = renderFeedback({ nextAnswer: "failed" });
+    await user.type(message(), "Hello");
+    await user.click(send());
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your email address.");
+    expect(calls.post).not.toHaveBeenCalled();
+
+    await user.clear(email());
+    await user.click(send());
+    expect(await screen.findByText("Couldn't send. Try again.")).toBeInTheDocument();
+    await user.type(email(), "maya@work");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your email address.");
+    expect(calls.post).toHaveBeenCalledTimes(1);
   });
 
   test("WEB-04 the email prop fills the field when nothing is stored", async () => {
@@ -606,7 +680,7 @@ describe("Feedback & Bugs", () => {
 
   test("WEB-03 a second press while a Vote is pending does nothing, and a failed Vote is taken back", async () => {
     const { user, calls } = renderFeedback({ matches: () => SAMPLE_MATCHES });
-    const vote = pending<void>();
+    const vote = pending<number>();
     calls.vote.mockReturnValueOnce(vote.promise);
     await user.type(message(), EXPORT_IDEA);
     await user.click(send());
@@ -626,7 +700,7 @@ describe("Feedback & Bugs", () => {
 
   test("WEB-03 a failed Vote says so until I press Vote again, and Done waits for the pending Vote", async () => {
     const { user, calls, onOpenChange } = renderFeedback({ matches: () => SAMPLE_MATCHES });
-    const vote = pending<void>();
+    const vote = pending<number>();
     calls.vote.mockReturnValueOnce(vote.promise);
     await user.type(message(), EXPORT_IDEA);
     await user.click(send());

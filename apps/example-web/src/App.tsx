@@ -1,19 +1,21 @@
 import { useState } from "react";
+import { createGitbackClient } from "@gitback/core";
 import { Button } from "@/components/ui/button";
-import { FeedbackDialog, SupportDialog } from "./kit/index.ts";
+import { createGitbackKitClient, FeedbackDialog, localStorageGitbackStorage, SupportDialog, type GitbackKitClient } from "./kit/index.ts";
 import { createFakeClient, NEXT_ANSWERS, type FakeClient, type NextAnswer } from "./kit/fake-client.ts";
 
 const EXAMPLE_APP_VERSION = "1.4.2";
 const EXAMPLE_OS = "macOS 27.2";
 
-export function App({ client }: { client?: FakeClient }) {
-  const [fake] = useState(() => client ?? createFakeClient());
-  const [nextAnswer, setNextAnswer] = useState<NextAnswer>(fake.nextAnswer);
+function exampleClient(gitbackKey?: string): { client: GitbackKitClient; fake?: FakeClient } {
+  if (gitbackKey) return { client: createGitbackKitClient(createGitbackClient({ key: gitbackKey, storage: localStorageGitbackStorage })) };
+  const fake = createFakeClient();
+  return { client: fake, fake };
+}
+
+export function App({ gitbackKey }: { gitbackKey?: string }) {
+  const [{ client, fake }] = useState(() => exampleClient(gitbackKey));
   const [openDialog, setOpenDialog] = useState<"feedback" | "support" | null>(null);
-  const chooseAnswer = (answer: NextAnswer) => {
-    fake.nextAnswer = answer;
-    setNextAnswer(answer);
-  };
   const openChange = (dialog: "feedback" | "support") => (open: boolean) => setOpenDialog(open ? dialog : null);
   return (
     <main className="flex min-h-svh flex-col gap-6 bg-background p-8 text-foreground">
@@ -24,29 +26,40 @@ export function App({ client }: { client?: FakeClient }) {
           Support
         </Button>
       </div>
-      <div className="flex items-center gap-2 text-sm">
-        <label htmlFor="next-answer">Next answer</label>
-        <select
-          id="next-answer"
-          value={nextAnswer}
-          onChange={(event) => chooseAnswer(event.target.value as NextAnswer)}
-          className="h-8 rounded-lg border border-input bg-background px-2"
-        >
-          {NEXT_ANSWERS.map((answer) => (
-            <option key={answer} value={answer}>
-              {answer}
-            </option>
-          ))}
-        </select>
-      </div>
+      {fake && <NextAnswerControl fake={fake} />}
       <FeedbackDialog
         open={openDialog === "feedback"}
         onOpenChange={openChange("feedback")}
-        client={fake}
+        client={client}
         appVersion={EXAMPLE_APP_VERSION}
         os={EXAMPLE_OS}
       />
-      <SupportDialog open={openDialog === "support"} onOpenChange={openChange("support")} client={fake} />
+      <SupportDialog open={openDialog === "support"} onOpenChange={openChange("support")} client={client} />
     </main>
+  );
+}
+
+function NextAnswerControl({ fake }: { fake: FakeClient }) {
+  const [nextAnswer, setNextAnswer] = useState<NextAnswer>(fake.nextAnswer);
+  const chooseAnswer = (answer: NextAnswer) => {
+    fake.nextAnswer = answer;
+    setNextAnswer(answer);
+  };
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <label htmlFor="next-answer">Next answer</label>
+      <select
+        id="next-answer"
+        value={nextAnswer}
+        onChange={(event) => chooseAnswer(event.target.value as NextAnswer)}
+        className="h-8 rounded-lg border border-input bg-background px-2"
+      >
+        {NEXT_ANSWERS.map((answer) => (
+          <option key={answer} value={answer}>
+            {answer}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

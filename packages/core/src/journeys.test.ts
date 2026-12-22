@@ -110,6 +110,7 @@ describe(`journeys (${live ? STAGING_TARGET : "msw fake Board"})`, () => {
         id: expect.any(String),
         number: expect.any(Number),
         title: expect.any(String),
+        kind: expect.stringMatching(/^(bug|feature|feedback)$/),
         votes: { web: expect.any(Number), app: expect.any(Number) },
       });
     }

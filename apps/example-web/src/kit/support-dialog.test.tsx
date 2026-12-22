@@ -1,9 +1,11 @@
+import { MAX_SUPPORT_MESSAGE_LENGTH } from "@gitback/core";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { MESSAGE_MAX_LENGTH, type SupportAnswer } from "./client";
+import type { SupportAnswer } from "./client";
 import { createFakeClient, type NextAnswer } from "./fake-client";
 import { FeedbackDialog } from "./feedback-dialog";
+import { REPLY_EMAIL_STORAGE_KEY } from "./storage";
 import { SupportDialog } from "./support-dialog";
 
 function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswer?: NextAnswer; email?: string } = {}) {
@@ -32,6 +34,21 @@ describe("Support", () => {
     await user.clear(message());
     await user.type(emailField(), "{Enter}");
     expect(sendToSupport).not.toHaveBeenCalled();
+  });
+
+  test.each(["maya@work", "maya"])("WEB-05 a remembered email the API refuses (%s) is not sent and says so, until I correct it", async (refused) => {
+    window.localStorage.setItem(REPLY_EMAIL_STORAGE_KEY, refused);
+    const { user, sendToSupport } = renderSupport();
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your email address.");
+    expect(sendToSupport).not.toHaveBeenCalled();
+
+    await user.clear(emailField());
+    await user.type(emailField(), "maya@example.com");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("heading", { name: "Message sent" });
+    expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
   });
 
   test("WEB-05 after sending it names the address the reply goes to", async () => {
@@ -66,9 +83,9 @@ describe("Support", () => {
   test("WEB-05 typing stops at the longest message", async () => {
     const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
     await user.click(message());
-    await user.paste("a".repeat(MESSAGE_MAX_LENGTH - 1));
+    await user.paste("a".repeat(MAX_SUPPORT_MESSAGE_LENGTH - 1));
     await user.type(message(), "bc");
-    const longest = `${"a".repeat(MESSAGE_MAX_LENGTH - 1)}b`;
+    const longest = `${"a".repeat(MAX_SUPPORT_MESSAGE_LENGTH - 1)}b`;
     expect.soft(message()).toHaveValue(longest);
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByRole("heading", { name: "Message sent" });

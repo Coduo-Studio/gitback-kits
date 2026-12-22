@@ -1,7 +1,8 @@
+import { MAX_POST_LENGTH, MAX_QUERY_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { FAILURE_LINES } from "../failures";
-import { ASKED_ALREADY_TITLE, FEEDBACK_BODY_MAX_LENGTH, MAX_TITLE_LENGTH } from "../FeedbackSheet";
+import { ASKED_ALREADY_TITLE } from "../FeedbackSheet";
 import { itemLink } from "../../test/fake-client";
 import { openFeedback } from "../../test/render-kit";
 
@@ -92,6 +93,16 @@ test("MATCH-01 with no matches, Send posts straight away", async () => {
   expect(screen.queryByText(ASKED_ALREADY_TITLE)).toBeNull();
   expect(board.searches).toEqual(["dark theme"]);
   expect(board.posts).toEqual([{ title: "dark theme" }]);
+});
+
+test("MATCH-01 a long text whose limit falls inside an emoji is searched without half an emoji, and posts", async () => {
+  const { board, user } = await openFeedback();
+  const start = "a".repeat(MAX_QUERY_LENGTH - 1);
+  await typeFeedback(`${start}😀 more`);
+  await press(user, "Send");
+
+  expect(await screen.findByText("Posted")).toBeOnTheScreen();
+  expect(board.searches).toEqual([start]);
 });
 
 test("MATCH-01 Back from the asked-already step returns to my text", async () => {
@@ -320,10 +331,10 @@ test("POST-01 one long word of emoji clips into a title without splitting an emo
 test("POST-01 the field stops taking text at the server's body limit", async () => {
   const { user } = await openFeedback();
   const field = screen.getByLabelText("Your feedback");
-  await typeFeedback("a".repeat(FEEDBACK_BODY_MAX_LENGTH - 1));
+  await typeFeedback("a".repeat(MAX_POST_LENGTH - 1));
   await user.type(field, "bcd");
 
-  expect(field).toHaveDisplayValue(`${"a".repeat(FEEDBACK_BODY_MAX_LENGTH - 1)}b`);
+  expect(field).toHaveDisplayValue(`${"a".repeat(MAX_POST_LENGTH - 1)}b`);
 });
 
 test("VOTE-01 Back then Send again keeps the Votes I cast", async () => {

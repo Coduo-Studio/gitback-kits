@@ -13,7 +13,7 @@ export const itemLink = (id: string) => `https://gitback.us/acme/app/feedback/${
 export function createFakeClient() {
   const board = {
     published: true,
-    items: [] as Match[],
+    items: [] as (Omit<Match, "kind"> & Partial<Pick<Match, "kind">>)[],
     voters: new Map<string, number>(),
     posts: [] as FeedbackInput[],
     bugs: [] as BugInput[],
@@ -56,8 +56,11 @@ export function createFakeClient() {
       if (!board.published) return unpublished;
       const wanted = wordsOf(q);
       const matches = board.items.filter((item) => wordsOf(item.title).some((word) => wanted.includes(word)));
-      return { ok: true, data: { matches: matches.map((item) => ({ ...item })) } };
+      return { ok: true, data: { matches: matches.map((item) => ({ kind: "feedback", ...item })) } };
     },
+    "feedback-email-post": async ({ postId }) => ({ ok: true, data: { id: postId, email: true } }),
+    "feedback-email-delete": async ({ postId }) => ({ ok: true, data: { id: postId, email: false } }),
+    support: async () => ({ ok: true, data: { status: "sent", mailed: true } }),
     roadmap: async () => ({ ok: true, data: { items: [] } }),
     "votes-post": vote("votes-post", 1),
     "votes-delete": vote("votes-delete", -1),

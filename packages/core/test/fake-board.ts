@@ -71,7 +71,7 @@ export function createFakeBoard({ key, postCap = 50 }: { key: string; postCap?: 
       const wanted = wordsOf(q);
       const matches = board.items
         .filter((item) => wordsOf(item.title).some((word) => wanted.includes(word)))
-        .map(({ id, number, title, votes }) => ({ id, number, title, votes }));
+        .map(({ id, number, title, votes }) => ({ id, number, title, kind: "feedback" as const, votes }));
       return HttpResponse.json<Schemas["MatchesResponse"]>({ matches });
     }),
     http.get(`${FAKE_ORIGIN}/api/v1/roadmap`, ({ request }) => {

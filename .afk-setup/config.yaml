@@ -42,6 +42,8 @@ worktreeSetup:
 
 maxParallel: 3
 
+pr: each
+
 gateLock: false
 
 # Whether the product has users yet: pre-launch or launched. Read by the stop

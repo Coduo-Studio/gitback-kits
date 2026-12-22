@@ -16,7 +16,13 @@ export type FakeClient = GitbackKitClient & { nextAnswer: NextAnswer };
 export function createFakeClient({
   matches = (text: string) => (MENTIONS_EXPORT.test(text) ? SAMPLE_MATCHES : []),
 }: { matches?: (text: string) => KitMatch[] } = {}): FakeClient {
-  const extraVotes = new Map<string, number>();
+  const found = new Map<string, KitMatch>();
+  const myVotes = new Set<string>();
+  const totalVotes = (matchId: string) => {
+    const match = found.get(matchId);
+    if (!match) throw new Error(`No match ${matchId} was found before this Vote`);
+    return match.votes + (myVotes.has(matchId) ? 1 : 0);
+  };
   const postAnswers: Record<NextAnswer, PostAnswer> = {
     sent: { kind: "written", url: FAKE_POST_URL },
     held: { kind: "held" },
@@ -26,12 +32,17 @@ export function createFakeClient({
   const client: FakeClient = {
     nextAnswer: "sent",
     findMatches: async (text) =>
-      matches(text).map((match) => ({ ...match, votes: match.votes + (extraVotes.get(match.id) ?? 0) })),
+      matches(text).map((match) => {
+        found.set(match.id, match);
+        return { ...match, votes: totalVotes(match.id) };
+      }),
     vote: async (matchId) => {
-      extraVotes.set(matchId, 1);
+      myVotes.add(matchId);
+      return totalVotes(matchId);
     },
     removeVote: async (matchId) => {
-      extraVotes.delete(matchId);
+      myVotes.delete(matchId);
+      return totalVotes(matchId);
     },
     post: async () => postAnswers[client.nextAnswer],
     sendToSupport: async () => (client.nextAnswer === "failed" ? { kind: "failed" } : { kind: "sent" }),
