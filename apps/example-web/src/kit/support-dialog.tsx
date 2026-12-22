@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CheckIcon } from "lucide-react";
+import { MAX_SUPPORT_MESSAGE_LENGTH } from "@gitback/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -55,6 +56,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
         aria-label="Message"
         placeholder="How can we help?"
         value={text}
+        maxLength={MAX_SUPPORT_MESSAGE_LENGTH}
         onChange={(event) => setText(event.target.value)}
         className="h-35 resize-none p-3 [field-sizing:fixed]"
       />

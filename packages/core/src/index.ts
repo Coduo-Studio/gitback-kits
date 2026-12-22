@@ -26,10 +26,13 @@ type SuccessStatus = 200 | 201;
 type ErrorStatus<Op extends OperationId> = Exclude<keyof Responses<Op>, SuccessStatus>;
 
 export const ERROR_KIND_BY_STATUS = {
-  bugs: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped" },
+  bugs: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped", 503: "server" },
+  "feedback-email-post": { 400: "invalid", 401: "unauthorized", 404: "no-item", 503: "server" },
+  "feedback-email-delete": { 400: "invalid", 401: "unauthorized", 404: "no-item", 503: "server" },
   "feedback-matches": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "feedback-off" },
-  feedback: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 429: "capped" },
+  feedback: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped", 503: "server" },
   roadmap: { 401: "unauthorized", 403: "unpublished", 404: "roadmap-off" },
+  support: { 400: "invalid", 401: "unauthorized", 404: "support-off", 429: "capped", 503: "server" },
   "votes-post": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
   "votes-delete": { 400: "invalid", 401: "unauthorized", 403: "unpublished", 404: "no-item", 429: "capped" },
 } as const satisfies { [Op in OperationId]: Record<ErrorStatus<Op>, string> };
@@ -58,12 +61,37 @@ export type GitbackResult<Op extends OperationId> =
   | { ok: false; error: GitbackError<Op> };
 
 type Schemas = components["schemas"];
-export type FeedbackInput = Pick<Schemas["FeedbackRequest"], "title" | "body">;
+export type FeedbackInput = Pick<Schemas["FeedbackRequest"], "kind" | "title" | "body" | "email"> & { screenshot?: Blob };
 export type MatchesInput = { q: string };
 export type VoteInput = Pick<Schemas["VoteRequest"], "subjectId">;
 export type FeedbackMatch = Schemas["__shared"]["$defs"]["FeedbackMatch"];
 export type PostStatus = Schemas["FeedbackResponse"]["status"] | Schemas["BugResponse"]["status"];
-export type BugInput = Pick<Schemas["BugRequest"], "text" | "appVersion" | "os"> & { screenshot?: Blob };
+export type BugInput = Pick<Schemas["BugRequest"], "text" | "appVersion" | "os" | "email"> & { screenshot?: Blob };
+export type SupportInput = Pick<Schemas["SupportRequest"], "message" | "email">;
+export type PostEmailInput = Pick<Schemas["PostEmailRequest"], "postId"> & { email: string };
+
+export const MAX_QUERY_LENGTH = 500;
+export const MAX_TITLE_LENGTH = 200;
+export const MAX_POST_LENGTH = 5000;
+export const MAX_SUPPORT_MESSAGE_LENGTH = 10_000;
+
+const ELLIPSIS = "…";
+const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
+
+function clippedTitle(line: string): string {
+  const room = line.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).replace(TRAILING_HIGH_SURROGATE, "");
+  const lastSpace = room.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`;
+}
+
+export function titleAndBody(text: string): { title: string; body?: string } {
+  const whole = text.trim();
+  const [firstLine = "", ...rest] = whole.split("\n");
+  const title = firstLine.trim();
+  if (title.length > MAX_TITLE_LENGTH) return { title: clippedTitle(title), body: whole };
+  const body = rest.join("\n").trim();
+  return body ? { title, body } : { title };
+}
 
 type Settled = { data?: unknown; error?: unknown; response: Response };
 
@@ -109,10 +137,10 @@ function serverUrl(baseUrl: string): string {
   return trimmed.endsWith(API_PREFIX) ? trimmed.slice(0, -API_PREFIX.length) : trimmed;
 }
 
-function bugForm(body: Schemas["BugRequest"] & { screenshot?: Blob }): FormData {
+function formOf(body: Record<string, string | Blob | undefined>): FormData {
   const form = new FormData();
   for (const [name, value] of Object.entries(body)) {
-    if (value !== undefined) form.append(name, value as string | Blob);
+    if (value !== undefined) form.append(name, value);
   }
   return form;
 }
@@ -149,13 +177,27 @@ export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage, 
     bugs: ({ screenshot, ...fields }: BugInput) =>
       settleIdentified("bugs", identity, (who) => {
         const body = { ...fields, ...who, ...(screenshot ? { screenshot } : {}) };
-        return api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => bugForm(body) });
+        return api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => formOf(body) });
       }),
     "feedback-matches": ({ q }: MatchesInput) =>
       settle("feedback-matches", () => api.GET("/api/v1/feedback/matches", { params: { query: { q } } })),
-    feedback: (input: FeedbackInput) =>
-      settleIdentified("feedback", identity, (who) => api.POST("/api/v1/feedback", { body: { ...input, ...who } })),
+    feedback: ({ screenshot, ...fields }: FeedbackInput) =>
+      settleIdentified("feedback", identity, (who) => {
+        const body = { ...fields, ...who };
+        if (!screenshot) return api.POST("/api/v1/feedback", { body });
+        return api.POST("/api/v1/feedback", { body, bodySerializer: () => formOf({ ...body, screenshot }) });
+      }),
+    "feedback-email-post": ({ postId, email }: PostEmailInput) =>
+      settleIdentified("feedback-email-post", identity, ({ installId }) =>
+        api.POST("/api/v1/feedback/email", { body: { postId, email, installId } }),
+      ),
+    "feedback-email-delete": ({ postId }: Pick<PostEmailInput, "postId">) =>
+      settleIdentified("feedback-email-delete", identity, ({ installId }) =>
+        api.DELETE("/api/v1/feedback/email", { body: { postId, installId } }),
+      ),
     roadmap: () => settle("roadmap", () => api.GET("/api/v1/roadmap")),
+    support: ({ message, email }: SupportInput) =>
+      settleIdentified("support", identity, (who) => api.POST("/api/v1/support", { body: { message, email, ...who } })),
     "votes-post": ({ subjectId }: VoteInput) =>
       settleIdentified("votes-post", identity, (who) => api.POST("/api/v1/votes", { body: { subjectId, ...who } })),
     "votes-delete": ({ subjectId }: VoteInput) =>

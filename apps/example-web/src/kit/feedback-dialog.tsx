@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { CheckIcon, ChevronUpIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
+import { MAX_POST_LENGTH } from "@gitback/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,7 @@ const SEND_LINES = {
 };
 
 type SendError = keyof typeof SEND_LINES;
-type Step = { name: "write" } | { name: "matches"; matches: KitMatch[] } | { name: "sent"; url: string } | { name: "held" };
+type Step = { name: "write" } | { name: "matches"; matches: KitMatch[] } | { name: "sent"; url?: string } | { name: "held" };
 
 export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
   return (
@@ -219,6 +220,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
         aria-label="Message"
         placeholder={placeholder}
         value={text}
+        maxLength={MAX_POST_LENGTH}
         onChange={(event) => onText(event.target.value)}
         onPaste={paste}
         className="h-30 resize-none border-0 bg-transparent p-3 shadow-none [field-sizing:fixed] focus-visible:ring-0 dark:bg-transparent"

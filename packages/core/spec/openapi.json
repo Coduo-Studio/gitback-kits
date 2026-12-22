@@ -22,6 +22,11 @@
         "requestBody": {
           "required": true,
           "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugRequest"
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/BugRequest"
@@ -31,7 +36,7 @@
         },
         "responses": {
           "201": {
-            "description": "The bug was saved; `status` says whether the bot wrote it to GitHub as an Issue.",
+            "description": "The bug was saved; `status` says whether the bot wrote it to GitHub, as a Discussion in the feedback category marked as a bug, where people find it and Vote on it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -41,7 +46,7 @@
             }
           },
           "400": {
-            "description": "The body is not a bug report.",
+            "description": "The body is not a bug report, or the email does not look right.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91,7 +96,161 @@
             }
           },
           "429": {
-            "description": "A posting cap is spent; try again later.",
+            "description": "A posting cap is spent, or 50 held posts already wait for the Client; try again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gitback could not take the post; try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/email": {
+      "post": {
+        "summary": "Add an email to a post after it was sent, or take it off",
+        "operationId": "feedback-email-post",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostEmailRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email is saved (POST) or removed (DELETE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not an email change, or POST sent no valid email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key, an unknown key, or a rotated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post with that id was sent from this install to this Board, or it was dropped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gitback could not save the email; try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Add an email to a post after it was sent, or take it off",
+        "operationId": "feedback-email-delete",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostEmailRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email is saved (POST) or removed (DELETE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not an email change, or POST sent no valid email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key, an unknown key, or a rotated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post with that id was sent from this install to this Board, or it was dropped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gitback could not save the email; try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -180,7 +339,7 @@
     },
     "/api/v1/feedback": {
       "post": {
-        "summary": "Post feedback to a Board",
+        "summary": "Post a feature request or feedback, with an optional screenshot",
         "operationId": "feedback",
         "security": [
           {
@@ -191,6 +350,11 @@
           "required": true,
           "content": {
             "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            },
+            "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/FeedbackRequest"
               }
@@ -209,7 +373,7 @@
             }
           },
           "400": {
-            "description": "The body is not a feedback post.",
+            "description": "The body is not a feedback post, or the email does not look right.",
             "content": {
               "application/json": {
                 "schema": {
@@ -238,8 +402,38 @@
               }
             }
           },
+          "413": {
+            "description": "The screenshot is over 5 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The screenshot is not a PNG or JPEG.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "A posting cap is spent; try again later.",
+            "description": "A posting cap is spent, or 50 held posts already wait for the Client; try again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gitback could not take the post; try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -297,6 +491,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support": {
+      "post": {
+        "summary": "Send a Support message to the Board's team",
+        "operationId": "support",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The thread is open on the Board's Support.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid`: the body is not a Support message. `invalid_email`, `invalid_message`: that field is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: no key, an unknown key, or a rotated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`support_off`: Support is off. It exists only on a claimed Board of a private repo with Support on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: 20 messages from one IP or 10 from one address in 10 minutes; try again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: Gitback could not take the message; try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportError"
                 }
               }
             }
@@ -375,7 +652,7 @@
             }
           },
           "429": {
-            "description": "The Board's Vote cap is spent; try again later.",
+            "description": "The Board's Vote cap of 300 an hour is spent; try again later.",
             "content": {
               "application/json": {
                 "schema": {
@@ -456,7 +733,7 @@
             }
           },
           "429": {
-            "description": "The Board's Vote cap is spent; try again later.",
+            "description": "The Board's Vote cap of 300 an hour is spent; try again later.",
             "content": {
               "application/json": {
                 "schema": {
@@ -475,7 +752,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "The post id. Send it to /api/v1/feedback/email to add or remove an email later."
           },
           "status": {
             "type": "string",
@@ -483,10 +761,11 @@
               "written",
               "held",
               "dropped"
-            ]
+            ],
+            "description": "`written`: the bot wrote it to GitHub and it is on the Board now. `held`: it waits for the Client, because Gitback is unsure about it or its text has a link; it appears once the Client approves it, and the sender's email still gets the mails. `dropped`: spam, or an attempt to instruct whoever reads it; never written and never shown, and any email sent with it is not kept."
           },
           "link": {
-            "description": "The new Issue's link, the one its row on the Board opens. Present only when `status` is `written`.",
+            "description": "The post's page on the Board: its Custom Domain if it has one, otherwise https://gitback.us/b/{owner}/{repo}. Present only when `status` is `written`.",
             "type": "string",
             "format": "uri"
           }
@@ -538,12 +817,20 @@
             "maxLength": 100
           },
           "userId": {
-            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id. Votes count per install, so one user id on two installs is two Votes. It does not let the Client reply to them: only `email` does.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
           },
+          "email": {
+            "description": "The sender's email. Gitback mails it once when the team replies on GitHub and once when the post is closed, with a link to stop. Only the Board's Client sees it; no response returns it.",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
           "screenshot": {
+            "description": "One PNG or JPEG, at most 5 MB. Send the body as multipart/form-data to attach it; JSON works without it.",
             "type": "string",
             "format": "binary",
             "contentEncoding": "binary",
@@ -565,6 +852,50 @@
           "installId"
         ]
       },
+      "PostEmailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "boolean",
+            "description": "Whether the post now has an email. The address itself is never returned."
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ]
+      },
+      "PostEmailRequest": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The `id` the posting call answered, from /api/v1/feedback or /api/v1/bugs."
+          },
+          "installId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The install id the post was sent with. A post sent from another install is refused."
+          },
+          "email": {
+            "description": "Required by POST: the address that gets one mail when the team replies and one when the post is closed. DELETE ignores it.",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "required": [
+          "postId",
+          "installId"
+        ]
+      },
       "MatchesResponse": {
         "type": "object",
         "properties": {
@@ -583,7 +914,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "The post id. Send it to /api/v1/feedback/email to add or remove an email later."
           },
           "status": {
             "type": "string",
@@ -591,10 +923,11 @@
               "written",
               "held",
               "dropped"
-            ]
+            ],
+            "description": "`written`: the bot wrote it to GitHub and it is on the Board now. `held`: it waits for the Client, because Gitback is unsure about it or its text has a link; it appears once the Client approves it, and the sender's email still gets the mails. `dropped`: spam, or an attempt to instruct whoever reads it; never written and never shown, and any email sent with it is not kept."
           },
           "link": {
-            "description": "The new Discussion's page on the Board. Present only when `status` is `written`.",
+            "description": "The post's page on the Board: its Custom Domain if it has one, otherwise https://gitback.us/b/{owner}/{repo}. Present only when `status` is `written`.",
             "type": "string",
             "format": "uri"
           }
@@ -609,8 +942,12 @@
         "properties": {
           "kind": {
             "default": "feedback",
+            "description": "`feature` for a feature request, `feedback` for anything else. Bugs go to /api/v1/bugs.",
             "type": "string",
-            "const": "feedback"
+            "enum": [
+              "feature",
+              "feedback"
+            ]
           },
           "title": {
             "type": "string",
@@ -628,10 +965,32 @@
             "maxLength": 100
           },
           "userId": {
-            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id. Votes count per install, so one user id on two installs is two Votes. It does not let the Client reply to them: only `email` does.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "email": {
+            "description": "The sender's email. Gitback mails it once when the team replies on GitHub and once when the post is closed, with a link to stop. Only the Board's Client sees it; no response returns it.",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "screenshot": {
+            "description": "One PNG or JPEG, at most 5 MB. Send the body as multipart/form-data to attach it; JSON works without it.",
+            "type": "string",
+            "format": "binary",
+            "contentEncoding": "binary",
+            "maxLength": 5242880,
+            "anyOf": [
+              {
+                "contentMediaType": "image/png"
+              },
+              {
+                "contentMediaType": "image/jpeg"
+              }
+            ]
           }
         },
         "required": [
@@ -651,6 +1010,81 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "SupportResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "sent"
+          },
+          "mailed": {
+            "type": "boolean",
+            "description": "Whether the mail with the thread's link went out. The thread exists either way."
+          }
+        },
+        "required": [
+          "status",
+          "mailed"
+        ]
+      },
+      "SupportError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "invalid",
+              "invalid_email",
+              "invalid_message",
+              "support_off",
+              "rate_limited",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ]
+      },
+      "SupportRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "Required. The team replies here: Gitback mails a link to the thread when it opens and each time the team answers."
+          },
+          "installId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Required, so every call sends the same ids. Support does not store it: a thread is known by its email."
+          },
+          "userId": {
+            "description": "Accepted, so every call can send the same ids. Support does not store it. The team replies to `email`.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "message",
+          "email",
+          "installId"
         ]
       },
       "VoteResponse": {
@@ -678,7 +1112,8 @@
           "subjectId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "description": "The item's `id`, or its `number`, which finds an item however old it is."
           },
           "installId": {
             "type": "string",
@@ -686,7 +1121,7 @@
             "maxLength": 100
           },
           "userId": {
-            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id.",
+            "description": "Your app's id for the signed-in user, from identify(userId). Stored beside the install id. Votes count per install, so one user id on two installs is two Votes.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
@@ -713,6 +1148,15 @@
               "title": {
                 "type": "string"
               },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bug",
+                  "feature",
+                  "feedback"
+                ],
+                "description": "What the sender said the post is."
+              },
               "votes": {
                 "$ref": "#/components/schemas/__shared#/$defs/Votes"
               }
@@ -721,6 +1165,7 @@
               "id",
               "number",
               "title",
+              "kind",
               "votes"
             ]
           },
