@@ -28,4 +28,4 @@ Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<
 - `post({ type, text, email?, image?, appVersion?, os? })` answers `{ kind: "written", url }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed" }`. `appVersion` and `os` come only with a bug. A rejected promise counts as failed.
 - `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed" }`.
 
-Back it with `createGitbackClient` from `@gitback/core`, passing `localStorageGitbackStorage` so the install id survives a reload.
+Back it with `createGitbackClient` from `@gitback/core`, passing `localStorageGitbackStorage` so the install id survives a reload. At this branch that client does not cover Support messages, a reply email, or an image on a Feature or Feedback, so your own backend must handle those.

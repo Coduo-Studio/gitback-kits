@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { createFakeClient, SAMPLE_MATCHES, type NextAnswer } from "./fake-client.ts";
 import { FeedbackDialog } from "./feedback-dialog.tsx";
 import { SupportDialog } from "./support-dialog.tsx";
-import type { KitMatch } from "./client.ts";
+import type { KitMatch, PostAnswer } from "./client.ts";
 
 const EXPORT_IDEA = "Let me export a board to CSV so I can share it with people outside the team.";
 const BUG_TEXT = "Dragging a card to another column puts it back after a second.";
@@ -38,6 +38,24 @@ function renderFeedback({
   return { client, calls, onOpenChange, user, view };
 }
 
+function pending<T>() {
+  let answer!: (value: T) => void;
+  let refuse!: (cause: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    answer = resolve;
+    refuse = reject;
+  });
+  return { promise, answer, refuse };
+}
+
+async function settle(resolve: () => void) {
+  await act(async () => {
+    resolve();
+    await new Promise((done) => setTimeout(done, 0));
+  });
+}
+
+const email = () => screen.getByRole("textbox", { name: "Email for replies, optional" });
 const message = () => screen.getByRole("textbox", { name: "Message" });
 const send = () => screen.getByRole("button", { name: "Send" });
 
@@ -395,5 +413,125 @@ describe("Feedback & Bugs", () => {
     expect(screen.getByRole("img", { name: "Attached image" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Feedback sent" })).not.toBeInTheDocument();
     expect(calls.post.mock.calls).toEqual([[{ type: "feedback", text: "Rude words", email: "maya@example.com", image: shot }]]);
+  });
+
+  describe.each([
+    ["at once", ""],
+    ["with an exit animation", "[data-state=open] { animation-name: enter } [data-state=closed] { animation-name: exit }"],
+  ])("WEB-03 the dialog closes %s while matches load", (_, css) => {
+    test.each([
+      ["Cancel", (user: UserEvent) => user.click(screen.getByRole("button", { name: "Cancel" }))],
+      ["X", (user: UserEvent) => user.click(screen.getByRole("button", { name: "Close" }))],
+      ["Escape", (user: UserEvent) => user.keyboard("{Escape}")],
+    ])("%s posts nothing", async (_, closeWith) => {
+      const { user, calls, client, onOpenChange, view } = renderFeedback();
+      const dialog = (open: boolean) => (
+        <>
+          <style>{css}</style>
+          <FeedbackDialog open={open} onOpenChange={onOpenChange} client={client} appVersion="1.4.2" os="macOS 27.2" />
+        </>
+      );
+      view.rerender(dialog(true));
+      onOpenChange.mockImplementation((open: boolean) => view.rerender(dialog(open)));
+      const matches = pending<KitMatch[]>();
+      calls.findMatches.mockReturnValueOnce(matches.promise);
+      await user.type(message(), "Hello");
+      await user.click(send());
+      await closeWith(user);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(screen.queryAllByRole("dialog")).toHaveLength(css ? 1 : 0);
+      await settle(() => matches.answer([]));
+      expect(calls.post).not.toHaveBeenCalled();
+    });
+  });
+
+  test("WEB-06 while a send is in flight the type, text, email and image stay as they were sent", async () => {
+    const { user, calls } = renderFeedback();
+    const shot = png();
+    const answer = pending<PostAnswer>();
+    calls.post.mockReturnValueOnce(answer.promise);
+    await user.type(message(), "Hello");
+    await user.type(email(), "maya@example.com");
+    await user.upload(screen.getByLabelText("Image"), shot);
+    await user.click(send());
+
+    await user.click(screen.getByRole("button", { name: "Bug" }));
+    await user.type(message(), " again");
+    await user.type(email(), ".au");
+    await user.click(screen.getByRole("button", { name: "Remove image" }));
+    fireEvent.dragOver(message(), { dataTransfer: { files: [] } });
+    expect.soft(screen.queryByText("Drop image")).not.toBeInTheDocument();
+    fireEvent.drop(message(), { dataTransfer: { files: [gif()] } });
+    fireEvent.paste(message(), { clipboardData: { files: [gif()] } });
+    fireEvent.change(screen.getByLabelText("Image"), { target: { files: [gif()] } });
+
+    expect.soft(screen.getByRole("button", { name: "Feature", pressed: true })).toBeInTheDocument();
+    expect.soft(message()).toHaveValue("Hello");
+    expect.soft(email()).toHaveValue("maya@example.com");
+    expect.soft(screen.queryByRole("img", { name: "Attached image" })).toBeInTheDocument();
+    expect.soft(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await settle(() => answer.answer({ kind: "held" }));
+    expect(screen.getByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(calls.post.mock.calls).toEqual([[{ type: "feature", text: "Hello", email: "maya@example.com", image: shot }]]);
+  });
+
+  test("WEB-06 after a failed send I can edit the draft again", async () => {
+    const { user } = renderFeedback({ nextAnswer: "failed" });
+    await user.type(message(), "Hello");
+    await user.click(send());
+    await screen.findByRole("alert");
+    await user.type(message(), " again");
+    await user.click(screen.getByRole("button", { name: "Bug" }));
+    expect(message()).toHaveValue("Hello again");
+    expect(screen.getByRole("button", { name: "Bug", pressed: true })).toBeInTheDocument();
+  });
+
+  test("WEB-03 Back does nothing while Send mine anyway is in flight, and X still closes", async () => {
+    const { user, calls, onOpenChange } = renderFeedback({ matches: () => SAMPLE_MATCHES });
+    calls.post.mockReturnValueOnce(pending<PostAnswer>().promise);
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    await user.click(await screen.findByRole("button", { name: "Send mine anyway" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { name: "Someone asked this already" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  test("WEB-03 a second press while a Vote is pending does nothing, and a failed Vote is taken back", async () => {
+    const { user, calls } = renderFeedback({ matches: () => SAMPLE_MATCHES });
+    const vote = pending<void>();
+    calls.vote.mockReturnValueOnce(vote.promise);
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    const csv = await screen.findByRole("button", { name: "Vote on Export a board to CSV" });
+    await user.click(csv);
+    await user.click(csv);
+    expect.soft(calls.removeVote).not.toHaveBeenCalled();
+    expect.soft(csv).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Vote on Download all items as a spreadsheet" })).toBeEnabled();
+
+    await settle(() => vote.refuse(new Error("offline")));
+    expect(csv).toHaveAttribute("aria-pressed", "false");
+    expect(csv).toHaveTextContent("14");
+    expect(csv).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send mine anyway" })).toBeInTheDocument();
+  });
+
+  test("WEB-06 the line about a dropped post goes away when I send new text", async () => {
+    const { user } = renderFeedback({
+      nextAnswer: "dropped",
+      matches: (text) => (text === EXPORT_IDEA ? SAMPLE_MATCHES : []),
+    });
+    await user.type(message(), "Rude words");
+    await user.click(send());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't send this. Try rewording it.");
+    await user.clear(message());
+    await user.type(message(), EXPORT_IDEA);
+    await user.click(send());
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    expect(message()).toHaveValue(EXPORT_IDEA);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

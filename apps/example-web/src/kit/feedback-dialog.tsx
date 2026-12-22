@@ -1,4 +1,4 @@
-import { useEffect, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { CheckIcon, ChevronUpIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -32,19 +32,25 @@ const SEND_LINES = {
 type SendError = keyof typeof SEND_LINES;
 type Step = { name: "write" } | { name: "matches"; matches: KitMatch[] } | { name: "sent"; url: string } | { name: "held" };
 
+function flipped(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
 export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
-        <FeedbackFlow {...flow} close={() => onOpenChange(false)} />
+        <FeedbackFlow {...flow} open={open} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { close: () => void };
+type FlowProps = Omit<FeedbackDialogProps, "onOpenChange"> & { close: () => void };
 
-function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowProps) {
+function FeedbackFlow({ open, client, email: emailProp, appVersion, os, close }: FlowProps) {
   const [step, setStep] = useState<Step>({ name: "write" });
   const [type, setType] = useState<PostType>("feature");
   const [text, setText] = useState("");
@@ -54,8 +60,17 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
   const [sendError, setSendError] = useState<SendError | null>(null);
   const [busy, setBusy] = useState(false);
   const [voted, setVoted] = useState<ReadonlySet<string>>(new Set());
+  const [voting, setVoting] = useState<ReadonlySet<string>>(new Set());
   const [votesBeforeMine, setVotesBeforeMine] = useState<ReadonlyMap<string, number>>(new Map());
+  const opening = useRef(new AbortController());
   const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
+
+  useEffect(() => {
+    if (!open) return;
+    const thisOpening = new AbortController();
+    opening.current = thisOpening;
+    return () => thisOpening.abort();
+  }, [open]);
 
   useEffect(
     () => () => {
@@ -87,26 +102,33 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
 
   const send = async () => {
     if (sendError === "failed") return post();
+    const { signal: closed } = opening.current;
+    setSendError(null);
     setBusy(true);
     const matches = await client.findMatches(text.trim()).catch(() => []);
     setBusy(false);
+    if (closed.aborted) return;
     if (matches.length === 0) return post();
     setStep({ name: "matches", matches: matches.map((match) => ({ ...match, votes: votesBeforeMine.get(match.id) ?? match.votes })) });
   };
 
-  const flipVote = (id: string) =>
-    setVoted((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const flipVote = (id: string) => setVoted((current) => flipped(current, id));
+  const flipVoting = (id: string) => setVoting((current) => flipped(current, id));
 
   const toggleVote = async ({ id, votes }: KitMatch) => {
     const wasVoted = voted.has(id);
     setVotesBeforeMine((current) => new Map(current).set(id, votes));
     flipVote(id);
+    flipVoting(id);
     await (wasVoted ? client.removeVote(id) : client.vote(id)).catch(() => flipVote(id));
+    flipVoting(id);
   };
+
+  const unlessBusy =
+    <Args extends unknown[]>(change: (...args: Args) => void) =>
+    (...args: Args) => {
+      if (!busy) change(...args);
+    };
 
   const attach = (file: File | undefined) => {
     if (!file) return;
@@ -125,8 +147,9 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
       <MatchesStep
         matches={step.matches}
         voted={voted}
+        voting={voting}
         onToggleVote={toggleVote}
-        onBack={() => setStep({ name: "write" })}
+        onBack={unlessBusy(() => setStep({ name: "write" }))}
         onPost={post}
         onDone={close}
         busy={busy}
@@ -139,15 +162,15 @@ function FeedbackFlow({ client, email: emailProp, appVersion, os, close }: FlowP
   return (
     <WriteStep
       type={type}
-      onType={setType}
+      onType={unlessBusy(setType)}
       placeholder={kind.placeholder}
       text={text}
-      onText={setText}
+      onText={unlessBusy(setText)}
       email={email}
-      onEmail={setEmail}
+      onEmail={unlessBusy(setEmail)}
       image={image}
-      onAttach={attach}
-      onRemoveImage={removeImage}
+      onAttach={unlessBusy(attach)}
+      onRemoveImage={unlessBusy(removeImage)}
       imageRefused={imageRefused}
       device={type === "bug" ? `v${appVersion} · ${os}` : null}
       sendError={sendError}
@@ -192,6 +215,7 @@ function WriteStep(props: WriteStepProps) {
             size="lg"
             variant={props.type === t.id ? "default" : "outline"}
             aria-pressed={props.type === t.id}
+            aria-disabled={props.busy}
             className="rounded-full px-3.5"
             onClick={() => props.onType(t.id)}
           >
@@ -205,6 +229,7 @@ function WriteStep(props: WriteStepProps) {
         aria-label="Email for replies, optional"
         placeholder="Email for replies (optional)"
         value={props.email}
+        readOnly={props.busy}
         onChange={(event) => props.onEmail(event.target.value)}
         className="h-10"
       />
@@ -223,11 +248,11 @@ function WriteStep(props: WriteStepProps) {
   );
 }
 
-function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, imageRefused, device }: WriteStepProps) {
+function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, imageRefused, device, busy }: WriteStepProps) {
   const [dragging, setDragging] = useState(false);
   const dragOver = (event: DragEvent) => {
     event.preventDefault();
-    setDragging(true);
+    setDragging(!busy);
   };
   const drop = (event: DragEvent) => {
     event.preventDefault();
@@ -251,6 +276,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
         aria-label="Message"
         placeholder={placeholder}
         value={text}
+        readOnly={busy}
         onChange={(event) => onText(event.target.value)}
         onPaste={paste}
         className="h-30 resize-none border-0 bg-transparent p-3 shadow-none [field-sizing:fixed] focus-visible:ring-0 dark:bg-transparent"
@@ -263,6 +289,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
             variant="secondary"
             size="icon-xs"
             aria-label="Remove image"
+            aria-disabled={busy}
             className="absolute -top-2 -right-2 rounded-full border"
             onClick={onRemoveImage}
           >
@@ -277,6 +304,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
           <input
             type="file"
             aria-label="Image"
+            disabled={busy}
             accept="image/png,image/jpeg"
             className="absolute inset-0 w-full cursor-pointer opacity-0"
             onChange={(event) => {
@@ -301,6 +329,7 @@ function Composer({ placeholder, text, onText, image, onAttach, onRemoveImage, i
 type MatchesStepProps = {
   matches: KitMatch[];
   voted: ReadonlySet<string>;
+  voting: ReadonlySet<string>;
   onToggleVote: (match: KitMatch) => void;
   onBack: () => void;
   onPost: () => void;
@@ -308,7 +337,7 @@ type MatchesStepProps = {
   busy: boolean;
 };
 
-function MatchesStep({ matches, voted, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
+function MatchesStep({ matches, voted, voting, onToggleVote, onBack, onPost, onDone, busy }: MatchesStepProps) {
   const anyVote = matches.some((match) => voted.has(match.id));
   return (
     <div className="flex flex-col gap-4">
@@ -321,6 +350,7 @@ function MatchesStep({ matches, voted, onToggleVote, onBack, onPost, onDone, bus
               variant={voted.has(match.id) ? "default" : "outline"}
               aria-label={`Vote on ${match.title}`}
               aria-pressed={voted.has(match.id)}
+              disabled={voting.has(match.id)}
               className="h-13 w-12 flex-col gap-0"
               onClick={() => onToggleVote(match)}
             >
@@ -332,7 +362,7 @@ function MatchesStep({ matches, voted, onToggleVote, onBack, onPost, onDone, bus
         ))}
       </ul>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" size="lg" className="h-10 px-4" onClick={onBack}>
+        <Button type="button" variant="outline" size="lg" className="h-10 px-4" aria-disabled={busy} onClick={onBack}>
           Back
         </Button>
         <Button type="button" size="lg" className="h-10 px-4" disabled={busy} onClick={anyVote ? onDone : onPost}>
