@@ -24,7 +24,8 @@ struct GitbackTabBar: View {
         .gitbackText(isSelected ? .selectedTab : .tab)
         .foregroundStyle(theme.text)
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .minimumScaleFactor(0.35)
+        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, minHeight: 36)
         .background { if isSelected { selectedFill } }
         .contentShape(Rectangle().inset(by: -4))

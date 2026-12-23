@@ -4,8 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum GitbackScreenshot {
-  static let jpegQuality: CGFloat = 0.8
-  private static let longestSide = 2868
+  nonisolated static let jpegQuality: CGFloat = 0.8
+  private nonisolated static let longestSide = 2868
 
   @MainActor
   static func capture(_ window: UIWindow? = nil) -> Data? {
@@ -22,7 +22,7 @@ enum GitbackScreenshot {
     return await Task.detached { jpeg(from: original) }.value
   }
 
-  static func jpeg(from original: Data) -> Data? {
+  nonisolated static func jpeg(from original: Data) -> Data? {
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,

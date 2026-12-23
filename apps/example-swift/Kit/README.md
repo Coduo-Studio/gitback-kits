@@ -27,7 +27,7 @@ In the example app it goes in `App/ExampleBoard.swift`, or in the environment va
 
 ## Open a modal
 
-Add `gitbackModals` once, on the view your buttons are in. Set the binding to open a modal. It goes back to `nil` when the modal closes:
+Add `gitbackModals` once, on your app's root view or on the view your buttons are in. Set the binding to open a modal. It goes back to `nil` when the modal closes:
 
 ```swift
 @State private var opening: GitbackOpening?
@@ -59,16 +59,41 @@ It opens on Bug. To show fewer tabs, pass them: `FeedbackSupportScreen(client: g
 
 ## Shake to report
 
-Shake is off until your app turns it on. Pass the value of a switch in your Settings. The kit captures the window first, then hands you the screenshot:
+Shake is off until your app turns it on. Put `gitbackModals` and `gitbackShakeToReport` on your app's root view, and pass the value of a switch in your Settings. On a Settings page, shake works only while that page exists. The kit captures the window first, then hands you the screenshot:
 
 ```swift
+RootView()
+  .gitbackModals($opening, client: gitback)
+  .gitbackShakeToReport(shakeToReport) { screenshot in
+    guard opening == nil else { return }
+    opening = GitbackOpening(.bug, screenshot: screenshot)
+  }
+```
+
+For the one screen, push it on the root `NavigationStack`. Keep the guard: without it a second shake swaps the page for a new one, with a picture of the kit itself:
+
+```swift
+struct FeedbackPage: Hashable {
+  var screenshot: Data?
+}
+
+@State private var path: [FeedbackPage] = []
+
+NavigationStack(path: $path) {
+  HomeView()
+    .navigationDestination(for: FeedbackPage.self) { page in
+      FeedbackSupportScreen(client: gitback, screenshot: page.screenshot)
+    }
+}
 .gitbackShakeToReport(shakeToReport) { screenshot in
-  guard opening == nil else { return }
-  opening = GitbackOpening(.bug, screenshot: screenshot)
+  guard path.isEmpty else { return }
+  path = [FeedbackPage(screenshot: screenshot)]
 }
 ```
 
-For the one screen, push `FeedbackSupportScreen(client: gitback, screenshot: screenshot)` instead. `App/SettingsScreen.swift` in the example does both.
+If your stack has other pages too, make the feedback page one case of your own route enum, check that `path.last` is not that case, and `append` it.
+
+While one of your own sheets is open, a shake cannot open the modal from the root, so guard for that too. `App/SettingsScreen.swift` in the example has both shapes behind one shake.
 
 Shake works by overriding `motionEnded` in an extension of `UIWindow`, in `Look/GitbackShake.swift`. If your app already does that, keep one and post `.gitbackShake` from it.
 

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-struct GitbackTheme: Sendable {
+nonisolated struct GitbackTheme: Sendable {
   var background = Color(uiColor: .secondarySystemGroupedBackground)
   var text = Color(uiColor: .label)
   var accent = Color(uiColor: .systemBlue)
@@ -17,7 +17,7 @@ struct GitbackTheme: Sendable {
   }
 }
 
-extension GitbackTheme {
+nonisolated extension GitbackTheme {
   static let shellPadding: CGFloat = 8
 
   var quietTint: Color { text.opacity(0.06) }

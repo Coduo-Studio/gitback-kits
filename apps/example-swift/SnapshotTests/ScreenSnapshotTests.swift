@@ -101,8 +101,36 @@ struct ScreenSnapshotTests {
     let stage = try SnapshotStage(SettingsScreen(client: client, shakeOpens: shape), look: look)
     defer { stage.close() }
     try await stage.settle()
+    let mark = UIView(frame: CGRect(x: 0, y: 0, width: stage.window.bounds.width, height: 160))
+    mark.backgroundColor = .magenta
+    stage.window.addSubview(mark)
+    try await stage.settle()
     stage.window.motionEnded(.motionShake, with: nil)
-    try await Task.sleep(for: .seconds(1.5))
+    try await stage.settle()
+    mark.removeFromSuperview()
+    try await Task.sleep(for: .seconds(1))
+    #expect((stage.window.rootViewController?.presentedViewController != nil) == (shape == .modal))
+    let markInAttachedPicture = try magentaPixels(in: stage.picture())
+    #expect(markInAttachedPicture > 500)
     try stage.save("shake-\(shape == .modal ? "modal" : "screen")", look: look)
+  }
+
+  private func magentaPixels(in picture: UIImage) throws -> Int {
+    let image = try #require(picture.cgImage)
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+          bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return false }
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+      return true
+    }
+    #expect(isDrawn)
+    return stride(from: 0, to: bytes.count, by: 4).count {
+      bytes[$0] > 200 && bytes[$0 + 1] < 90 && bytes[$0 + 2] > 200
+    }
   }
 }

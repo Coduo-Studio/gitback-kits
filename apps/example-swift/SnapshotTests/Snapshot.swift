@@ -47,8 +47,7 @@ final class SnapshotStage {
     try await Task.sleep(for: Self.settling)
   }
 
-  func save(_ name: String, look: SnapshotLook) throws {
-    let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]))
+  func picture() -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 2
     format.preferredRange = .standard
@@ -57,6 +56,12 @@ final class SnapshotStage {
       isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
     }
     #expect(isDrawn)
+    return image
+  }
+
+  func save(_ name: String, look: SnapshotLook) throws {
+    let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]))
+    let image = picture()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try #require(image.pngData()).write(to: folder.appending(path: "\(name)-\(look.rawValue).png"))
   }

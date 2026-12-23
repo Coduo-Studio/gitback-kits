@@ -11,9 +11,9 @@ struct GitbackPhotoGlyph: View {
   }
 
   private struct Drawing: Shape {
-    static let grid: CGFloat = 20
+    nonisolated static let grid: CGFloat = 20
 
-    func path(in rect: CGRect) -> Path {
+    nonisolated func path(in rect: CGRect) -> Path {
       var path = Path(roundedRect: CGRect(x: 2.5, y: 3.5, width: 15, height: 13), cornerRadius: 3)
       path.addEllipse(in: CGRect(x: 5.8, y: 6.6, width: 2.8, height: 2.8))
       path.addLines([
