@@ -24,38 +24,40 @@ export function Shell({ motion, locked = false, children }: { motion: ModalMotio
   };
   return (
     <Modal testID={MODAL_TEST_ID} visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM, opacity: motion.opacity }]} />
-      <Pressable accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={close} />
-      <View
-        testID={STAGE_TEST_ID}
-        pointerEvents="box-none"
-        onLayout={(event) => setStageHeight(event.nativeEvent.layout.height)}
-        style={[
-          styles.stage,
-          keyboardTop === null
-            ? { justifyContent: "center", paddingBottom: TOP_CLEARANCE }
-            : { justifyContent: "flex-end", paddingBottom: Math.max(0, stageHeight - keyboardTop) + KEYBOARD_GAP },
-        ]}
-      >
-        <Animated.View
-          accessibilityViewIsModal
-          onAccessibilityEscape={close}
+      <Animated.View style={[styles.fadeTheKeyboardNeverMoves, { opacity: motion.opacity }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM }]} />
+        <Pressable accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={close} />
+        <View
+          testID={STAGE_TEST_ID}
+          pointerEvents="box-none"
+          onLayout={(event) => setStageHeight(event.nativeEvent.layout.height)}
           style={[
-            styles.shell,
-            { backgroundColor: theme.colors.background, borderRadius: radius, boxShadow: SHADOW, opacity: motion.opacity, transform: [{ scale: motion.scale }] },
+            styles.stage,
+            keyboardTop === null
+              ? { justifyContent: "center", paddingBottom: TOP_CLEARANCE }
+              : { justifyContent: "flex-end", paddingBottom: Math.max(0, stageHeight - keyboardTop) + KEYBOARD_GAP },
           ]}
         >
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.inset, borderRadius: radius }]} />
-          <View
-            pointerEvents="none"
+          <Animated.View
+            accessibilityViewIsModal
+            onAccessibilityEscape={close}
             style={[
-              StyleSheet.absoluteFill,
-              { borderColor: theme.colors.text, borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, opacity: TINT.strong },
+              styles.shell,
+              { backgroundColor: theme.colors.background, borderRadius: radius, boxShadow: SHADOW, transform: [{ scale: motion.scale }] },
             ]}
-          />
-          {children}
-        </Animated.View>
-      </View>
+          >
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.inset, borderRadius: radius }]} />
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { borderColor: theme.colors.text, borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, opacity: TINT.strong },
+              ]}
+            />
+            {children}
+          </Animated.View>
+        </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -87,6 +89,7 @@ export function Divider() {
 }
 
 const styles = StyleSheet.create({
+  fadeTheKeyboardNeverMoves: { flex: 1 },
   stage: { flex: 1, alignItems: "center", paddingHorizontal: 24, paddingTop: TOP_CLEARANCE },
   shell: { flexShrink: 1, width: "100%", maxWidth: 400, padding: SHELL_PADDING, paddingBottom: 12 },
   well: { flexShrink: 1, padding: 20, paddingBottom: 16 },
