@@ -5,7 +5,7 @@ In-app feedback kits for [Gitback](https://gitback.us). An app calls Gitback's p
 | Path | What |
 |---|---|
 | `packages/core` | `@gitback/core`: a typed client for `/v1`, the install id, `identify(userId)`. Types come from `spec/openapi.json`. Tests: vitest and msw. |
-| `apps/example` | An Expo app with the Expo kit as copyable source in `src/kit`: Feedback and Report a bug sheets. Tests: jest-expo and @testing-library/react-native. |
+| `apps/example` | An Expo app with the Expo kit as copyable source in `src/kit`: four modals (feedback, bug, request, Support) and one Feedback & Support screen. Tests: jest-expo and @testing-library/react-native. |
 | `apps/example-swift` | A SwiftUI app and the SwiftUI kit in `Kit`, for iOS 17 and later. The root `Package.swift` builds `Kit/Core` and runs `CoreTests` on Linux. XcodeGen makes the Xcode project from `project.yml`; it is not committed. |
 | `apps/example-web` | A Vite, React and shadcn app with the web Feedback & Bugs and Support dialogs. Tests: vitest in jsdom and @testing-library/react. |
 

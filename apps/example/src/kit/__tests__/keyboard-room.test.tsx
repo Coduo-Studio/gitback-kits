@@ -1,37 +1,44 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen } from "@testing-library/react-native";
 import { DeviceEventEmitter, Dimensions, StyleSheet } from "react-native";
-import { DIALOG_TEST_ID } from "../ui";
-import { openBugReport, openFeedback } from "../test/render-kit";
+import { STAGE_TEST_ID } from "../Look/Shell";
+import { openBugReport, openFeedback, openRequest, openSupport } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
-jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
+jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.jpg") }));
 
-const KEYBOARD_TOP = 538;
-const STATUS_BAR_BOTTOM = 54;
+const WINDOW_HEIGHT = Dimensions.get("window").height;
+const KEYBOARD_HEIGHT = 336;
+const KEYBOARD_TOP = WINDOW_HEIGHT - KEYBOARD_HEIGHT;
 
 const moveKeyboard = (event: "keyboardWillShow" | "keyboardWillHide", screenY: number) =>
   act(async () => {
-    DeviceEventEmitter.emit(event, { duration: 250, endCoordinates: { screenX: 0, screenY, width: 402, height: 336 } });
+    DeviceEventEmitter.emit(event, { duration: 250, easing: "keyboard", endCoordinates: { screenX: 0, screenY, width: 402, height: KEYBOARD_HEIGHT } });
   });
-const dialogMaxHeight = () => StyleSheet.flatten(screen.getByTestId(DIALOG_TEST_ID).props.style).maxHeight;
+const stage = () => StyleSheet.flatten(screen.getByTestId(STAGE_TEST_ID).props.style);
 
 test.each([
-  ["Feedback", openFeedback, "Your feedback"],
-  ["Report a bug", openBugReport, "What went wrong"],
-])("the %s sheet stays between the status bar and the keyboard however long the text is", async (_sheet, open, field) => {
+  ["Send feedback", openFeedback],
+  ["Report a bug", openBugReport],
+  ["Request a feature", openRequest],
+  ["Contact support", openSupport],
+])("the %s modal sits 16 above the keyboard and never higher than 56 from the top", async (_modal, open) => {
   await open();
-  await fireEvent.changeText(screen.getByLabelText(field), "line\n".repeat(60));
   await moveKeyboard("keyboardWillShow", KEYBOARD_TOP);
 
-  expect(dialogMaxHeight()).toBeGreaterThan(0);
-  expect(dialogMaxHeight()).toBeLessThan(KEYBOARD_TOP - STATUS_BAR_BOTTOM);
+  expect(stage()).toMatchObject({ justifyContent: "flex-end", paddingBottom: KEYBOARD_HEIGHT + 16, paddingTop: 56 });
 });
 
-test("the sheet gets its room back when the keyboard goes away", async () => {
+test("a keyboard that reports no top, as with cross-fade transitions on, is measured by its height", async () => {
+  await openFeedback();
+  await moveKeyboard("keyboardWillShow", 0);
+
+  expect(stage()).toMatchObject({ paddingBottom: KEYBOARD_HEIGHT + 16 });
+});
+
+test("the modal goes back to the centre when the keyboard goes away", async () => {
   await openFeedback();
   await moveKeyboard("keyboardWillShow", KEYBOARD_TOP);
-  const withKeyboard = dialogMaxHeight();
-  await moveKeyboard("keyboardWillHide", Dimensions.get("window").height);
+  await moveKeyboard("keyboardWillHide", WINDOW_HEIGHT);
 
-  expect(dialogMaxHeight()).toBeGreaterThan(withKeyboard);
+  expect(stage()).toMatchObject({ justifyContent: "center", paddingBottom: 56, paddingTop: 56 });
 });

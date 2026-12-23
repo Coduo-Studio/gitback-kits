@@ -1,73 +1,77 @@
 import { createGitbackClient, type GitbackClient } from "@gitback/core";
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { BugReportSheet } from "./BugReportSheet";
-import { FeedbackSheet } from "./FeedbackSheet";
-import { captureScreenshot } from "./screenshot";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { GITBACK_ACTIONS, type GitbackAction } from "./actions";
+import { GitbackContext, type GitbackApi } from "./context";
+import { ThemeProvider, useResolvedTheme, type GitbackTheme } from "./Look/theme";
+import { BugModal } from "./Modals/BugModal";
+import { FeedbackModal } from "./Modals/FeedbackModal";
+import { RequestModal } from "./Modals/RequestModal";
+import { SupportModal } from "./Modals/SupportModal";
+import { captureScreenshot, type Screenshot } from "./screenshot";
 import { secureStoreStorage } from "./storage";
-import { useResolvedTheme, type GitbackTheme, type ResolvedTheme } from "./theme";
-
-export type GitbackApi = {
-  openFeedback: () => void;
-  openBugReport: () => Promise<void>;
-  identify: (userId: string) => Promise<void>;
-};
 
 export type GitbackProviderProps = {
   publishableKey: string;
   baseUrl?: string;
   theme?: GitbackTheme;
+  actions?: readonly GitbackAction[];
   children: ReactNode;
 };
 
-type OpenSheet = { kind: "feedback" } | { kind: "bug"; screenshotUri: string | null } | null;
+type OpenModal = { kind: "feedback" | "request" | "support" } | { kind: "bug"; screenshot: Screenshot | null } | null;
 
-const GitbackContext = createContext<GitbackApi | null>(null);
-const ThemeContext = createContext<ResolvedTheme | null>(null);
-
-export function GitbackProvider({ publishableKey, baseUrl, theme, children }: GitbackProviderProps) {
+export function GitbackProvider({ publishableKey, baseUrl, theme, actions = GITBACK_ACTIONS, children }: GitbackProviderProps) {
   const client: GitbackClient = useMemo(
     () => createGitbackClient({ key: publishableKey, baseUrl, storage: secureStoreStorage }),
     [publishableKey, baseUrl],
   );
   const resolved = useResolvedTheme(theme);
-  const [sheet, setSheet] = useState<OpenSheet>(null);
-  const openSheet = useRef<OpenSheet>(null);
-  const show = (next: OpenSheet) => {
-    openSheet.current = next;
-    setSheet(next);
+  const [modal, setModal] = useState<OpenModal>(null);
+  const openModal = useRef<OpenModal>(null);
+
+  const shownActions = GITBACK_ACTIONS.filter((action) => actions.includes(action)).join();
+
+  const api = useMemo<GitbackApi>(() => {
+    const shown = GITBACK_ACTIONS.filter((action) => shownActions.split(",").includes(action));
+    const canOpen = (action: GitbackAction) => !openModal.current && shown.includes(action);
+    const open = (next: NonNullable<OpenModal>) => {
+      if (!canOpen(next.kind)) return;
+      openModal.current = next;
+      setModal(next);
+    };
+    return {
+      actions: shown,
+      openFeedback: () => open({ kind: "feedback" }),
+      openBugReport: async () => {
+        if (!canOpen("bug")) return;
+        const screenshot = await captureScreenshot();
+        open({ kind: "bug", screenshot });
+      },
+      openBugScreen: async (show) => {
+        if (!canOpen("bug")) return;
+        const screenshot = await captureScreenshot();
+        if (canOpen("bug")) show(screenshot);
+      },
+      openFeatureRequest: () => open({ kind: "request" }),
+      openSupport: () => open({ kind: "support" }),
+      identify: (userId) => client.identify(userId),
+    };
+  }, [client, shownActions]);
+  const context = useMemo(() => ({ api, client }), [api, client]);
+  const close = () => {
+    openModal.current = null;
+    setModal(null);
   };
 
-  const api = useMemo<GitbackApi>(
-    () => ({
-      openFeedback: () => show({ kind: "feedback" }),
-      openBugReport: async () => {
-        if (openSheet.current) return;
-        const screenshotUri = await captureScreenshot();
-        show({ kind: "bug", screenshotUri });
-      },
-      identify: (userId) => client.identify(userId),
-    }),
-    [client],
-  );
-  const close = () => show(null);
-
   return (
-    <GitbackContext.Provider value={api}>
-      <ThemeContext.Provider value={resolved}>{children}</ThemeContext.Provider>
-      {sheet?.kind === "feedback" ? <FeedbackSheet client={client} theme={resolved} onClose={close} /> : null}
-      {sheet?.kind === "bug" ? <BugReportSheet client={client} theme={resolved} screenshotUri={sheet.screenshotUri} onClose={close} /> : null}
+    <GitbackContext.Provider value={context}>
+      <ThemeProvider value={resolved}>
+        {children}
+        {modal?.kind === "feedback" ? <FeedbackModal client={client} onClose={close} /> : null}
+        {modal?.kind === "bug" ? <BugModal client={client} capturedScreenshot={modal.screenshot} onClose={close} /> : null}
+        {modal?.kind === "request" ? <RequestModal client={client} onClose={close} /> : null}
+        {modal?.kind === "support" ? <SupportModal client={client} onClose={close} /> : null}
+      </ThemeProvider>
     </GitbackContext.Provider>
   );
-}
-
-export function useGitback(): GitbackApi {
-  const api = useContext(GitbackContext);
-  if (!api) throw new Error("useGitback needs a GitbackProvider above it");
-  return api;
-}
-
-export function useGitbackTheme(): ResolvedTheme {
-  const theme = useContext(ThemeContext);
-  if (!theme) throw new Error("useGitbackTheme needs a GitbackProvider above it");
-  return theme;
 }

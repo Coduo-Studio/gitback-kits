@@ -1,0 +1,17 @@
+import { CancelPill, ErrorLine, PrimaryPill } from "../Look/controls";
+import { Footer } from "../Look/Shell";
+import { FAILURE_LINES, type Failure } from "../posts";
+
+type WriteFooterProps = { failure: Failure | null; sending: boolean; canSend: boolean; closeLabel?: "Cancel" | "Done"; onClose: () => void; onSend: () => void };
+
+export function WriteFooter({ failure, sending, canSend, closeLabel = "Cancel", onClose, onSend }: WriteFooterProps) {
+  return (
+    <>
+      {failure ? <ErrorLine>{FAILURE_LINES[failure]}</ErrorLine> : null}
+      <Footer>
+        <CancelPill label={closeLabel} disabled={sending} onPress={onClose} />
+        <PrimaryPill label="Send" busyLabel={sending ? "Sending" : undefined} disabled={!canSend} onPress={onSend} />
+      </Footer>
+    </>
+  );
+}

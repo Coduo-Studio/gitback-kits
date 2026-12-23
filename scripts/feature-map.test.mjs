@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 const mapRow = /^\|\s*([A-Z]+-\d{2})\s*\|/;
 const leadingId = /^([A-Z]+-\d{2})(?=\s|$)/;
-const testName = /\b(?:it|test|journey|serverProvedOnStaging)(?:\.(?:only|skip|todo|each\([^)]*\)|skipIf\([^)]*\)|if\([^)]*\)))?\(\s*(['"`])(.*?)\1/g;
+const testName = /(?:\b(?:it|test|journey|serverProvedOnStaging)|@Test)(?:\.(?:only|skip|todo|each\([^)]*\)|skipIf\([^)]*\)|if\([^)]*\)))?\(\s*(['"`])(.*?)\1/g;
+const testFile = /\.test\.(?:ts|tsx|mjs)$|^apps\/example-swift\/CoreTests\/.*\.swift$/;
 const testProof = /test: `([^`]+)` › `([^`]+)`/g;
 const planned = /^planned:/;
 const self = "scripts/feature-map.test.mjs";
@@ -57,7 +58,7 @@ const map = readFileSync(join(root, "docs/feature-map.md"), "utf8");
 const rows = readRows(map);
 const testFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
   .split("\n")
-  .filter((file) => /\.test\.(?:ts|tsx|mjs)$/.test(file) && !file.includes("node_modules") && file !== self);
+  .filter((file) => testFile.test(file) && !file.includes("node_modules") && file !== self && existsSync(join(root, file)));
 const testsByFile = new Map(testFiles.map((file) => [file, testNamesIn(readFileSync(join(root, file), "utf8"))]));
 
 test("the feature map lists each journey once", () => {
@@ -80,6 +81,10 @@ test("every journey in the feature map that is not planned has a test named with
 
 test("a test.each name is read like any other test name", () => {
   expect(testNamesIn('test.each(cases)("AB-01 when %s", () => {}); it.each([1])(`AB-02 x`, () => {});')).toEqual(["AB-01 when %s", "AB-02 x"]);
+});
+
+test("a Swift test's display name is read like any other test name", () => {
+  expect(testNamesIn('@Test("AB-01 I send") func sends() {} @Test func plain() {}')).toEqual(["AB-01 I send"]);
 });
 
 test("a row with no test fails unless it is planned", () => {
