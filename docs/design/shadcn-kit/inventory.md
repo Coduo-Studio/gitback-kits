@@ -20,7 +20,7 @@ Checked by component tests, and by looking at the example in Chromium at 1280 ×
 | Placeholder for each type | present | "What would you like to do?", "What went wrong?", "What is on your mind?" |
 | Title, 16 px medium, room for the spinner at its end | present | |
 | "Details (optional)", 14 px, 72 px high | present | |
-| Add image | present | In the muted text token, darker than the drawing's #d4d4d4. Full strength on hover. |
+| Add image | present | The foreground token at 82.5%, which gives the drawing's #d4d4d4 in dark. Full strength on hover. |
 | Cancel, and Send at half strength until there is a title | present | |
 | Focus ring around the whole box | extra | The drawing hides focus in the box. |
 | "Use a PNG or JPEG under 5 MB." in the box | extra | As before. |

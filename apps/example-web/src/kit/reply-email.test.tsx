@@ -153,6 +153,22 @@ describe("the reply email of a post", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  test("WEB-06 after a failed Save of a filled-in address, Done saves it again and closes only when that works", async () => {
+    const { user, client, saveEmail, onOpenChange } = await openSentPost({ email: MAYA });
+    client.nextAnswer = "failed";
+    await user.click(button("Save"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(FAILED_LINE);
+    await user.click(button("Done"));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(saveEmail).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("alert")).toHaveTextContent(FAILED_LINE);
+
+    client.nextAnswer = "sent";
+    await user.click(button("Done"));
+    await vi.waitFor(() => expect(onOpenChange.mock.calls).toEqual([[false]]));
+    expect([...client.replyEmails]).toEqual([[FIRST_POST_ID, MAYA]]);
+  });
+
   test("WEB-06 a failed Stop emails keeps the address and says so", async () => {
     const { user, client, stopEmails } = await openSentPost({ email: MAYA });
     await user.click(button("Save"));

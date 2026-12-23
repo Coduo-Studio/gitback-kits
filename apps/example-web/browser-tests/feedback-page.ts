@@ -29,7 +29,7 @@ export const dragImageOver = async (page: Page, testInfo: TestInfo, target: Loca
   await page.screenshot({ path: imagePath });
   const { left, top, right, bottom } = await boxOf(target);
   const browser = await page.context().newCDPSession(page);
-    const dragEvent = (type: "dragEnter" | "dragOver" | "drop") =>
+  const dragEvent = (type: "dragEnter" | "dragOver" | "drop") =>
     browser.send("Input.dispatchDragEvent", {
       type,
       x: (left + right) / 2,

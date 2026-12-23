@@ -64,6 +64,7 @@ export function SentStep({ client, heading, post, emailProp, close }: SentStepPr
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || typed === "") return;
+    setFilledIn("");
     if (await save()) setSavedEmail(typed);
   };
 
@@ -71,7 +72,6 @@ export function SentStep({ client, heading, post, emailProp, close }: SentStepPr
     if (!(await succeeds(() => client.stopEmails(post.id)))) return;
     setSavedEmail(null);
     setEmail("");
-    setFilledIn("");
   };
 
   const finish = async () => {

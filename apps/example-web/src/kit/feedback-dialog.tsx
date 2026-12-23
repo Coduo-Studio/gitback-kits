@@ -41,6 +41,8 @@ const VOTE_FAILED_LINE = "Couldn't save your Vote. Try again.";
 type SendError = keyof typeof SEND_LINES;
 type Step = { name: "write" } | { name: "sent"; post: SentPost };
 
+const KEY_CODE_TAKEN_BY_INPUT_METHOD = 229;
+
 const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
@@ -203,7 +205,7 @@ function WriteStep(props: WriteStepProps) {
               variant={props.type === t.id ? "default" : "outline"}
               aria-pressed={props.type === t.id}
               aria-disabled={busy}
-              className="rounded-full px-3.5"
+              className={cn("rounded-full px-3.5", props.type !== t.id && "dark:bg-transparent")}
               onClick={() => props.onType(t.id)}
             >
               {t.label}
@@ -288,7 +290,8 @@ function Composer(props: WriteStepProps) {
   const [dragging, setDragging] = useState(false);
   const detailsBox = useRef<HTMLTextAreaElement>(null);
   const moveToDetails = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    const confirmsComposedWord = event.nativeEvent.isComposing || event.keyCode === KEY_CODE_TAKEN_BY_INPUT_METHOD;
+    if (event.key !== "Enter" || confirmsComposedWord) return;
     event.preventDefault();
     detailsBox.current?.focus();
   };
@@ -362,8 +365,8 @@ function Composer(props: WriteStepProps) {
           </Button>
         </div>
       )}
-      <div className="flex items-center justify-between gap-3 py-1 pr-3 pl-1.5">
-        <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+      <div className="flex items-center justify-between gap-3 pt-1 pr-3 pb-1.5 pl-1.5">
+        <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-foreground/82.5 hover:text-foreground">
           <ImageIcon className="size-4" aria-hidden />
           {image ? "Replace image" : "Add image"}
           <input

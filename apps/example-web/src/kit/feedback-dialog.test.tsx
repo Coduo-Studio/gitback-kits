@@ -130,6 +130,16 @@ describe("Feedback & Bugs", () => {
     expect(calls.post).not.toHaveBeenCalled();
   });
 
+  test("WEB-01 the Enter that confirms a composed word in Safari stays in the title", async () => {
+    const { user, calls } = renderFeedback();
+    await user.type(title(), "ダーク");
+    /* eslint-disable-next-line lessons/web-test-acts-through-user-event -- user-event follows this keydown with a keypress that sends the form; Safari sends none */
+    const leftToTheBrowser = fireEvent.keyDown(title(), { key: "Enter", keyCode: 229, isComposing: false });
+    expect(title()).toHaveFocus();
+    expect(leftToTheBrowser).toBe(true);
+    expect(calls.post).not.toHaveBeenCalled();
+  });
+
   test("WEB-01 Send needs a title only, and a post without details carries none", async () => {
     const { user, calls } = renderFeedback();
     await user.type(details(), "Only details");
