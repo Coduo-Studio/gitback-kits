@@ -13,14 +13,14 @@ Checked by component tests, and by looking at the example in Chromium at 1280 ×
 | Element | State | Note |
 |---|---|---|
 | Dialog 460 wide, 20 px padding, 14 px between parts | present | 16 px padding on a phone. |
-| "Feedback & Bugs", 18/24 semibold | present | |
+| "Feedback & Bugs", 18 px semibold | present | Line height 32 px, where the drawing has 24. The row is 32 px high in both. |
 | Close, 32 px, muted, in line with the title | present | |
 | Feature, Bug and Feedback pills; the chosen one filled | present | |
 | Title and details in one box with Add image | present | |
 | Placeholder for each type | present | "What would you like to do?", "What went wrong?", "What is on your mind?" |
 | Title, 16 px medium, room for the spinner at its end | present | |
 | "Details (optional)", 14 px, 72 px high | present | |
-| Add image | present | |
+| Add image | present | In the muted text token, darker than the drawing's #d4d4d4. Full strength on hover. |
 | Cancel, and Send at half strength until there is a title | present | |
 | Focus ring around the whole box | extra | The drawing hides focus in the box. |
 | "Use a PNG or JPEG under 5 MB." in the box | extra | As before. |

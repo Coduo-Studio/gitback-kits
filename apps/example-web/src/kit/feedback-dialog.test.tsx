@@ -630,6 +630,19 @@ describe("matches while typing", () => {
     showsNothing();
     expect(calls.findMatches).toHaveBeenCalledTimes(3);
   });
+
+  test("WEB-03 after a failed search, switching to Bug and back searches the same title again", async () => {
+    const { user, calls } = renderFeedback();
+    calls.findMatches.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([CSV]);
+    await user.type(title(), "Export");
+    await wait(SEARCH_DELAY_MS);
+    expect(matchesHeading()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bug" }));
+    await user.click(screen.getByRole("button", { name: "Feature" }));
+    await wait(SEARCH_DELAY_MS);
+    expect(matchesHeading()).toBeInTheDocument();
+    expect(calls.findMatches.mock.calls).toEqual([["Export"], ["Export"]]);
+  });
 });
 
 describe("Votes and sending beside the matches", () => {

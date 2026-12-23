@@ -26,8 +26,10 @@ export function useMatches(client: GitbackKitClient) {
     const thisSearch = { query };
     latestSearch.current = thisSearch;
     setFound((shown) => (shown === "none" ? "first-search" : shown));
-    const matches = await client.findMatches(query).catch(() => []);
-    if (latestSearch.current === thisSearch) setFound(matches.slice(0, MAX_SHOWN_MATCHES));
+    const matches = await client.findMatches(query).catch(() => null);
+    if (latestSearch.current !== thisSearch) return;
+    if (matches === null) latestSearch.current = null;
+    setFound((matches ?? []).slice(0, MAX_SHOWN_MATCHES));
   };
 
   const lookUp = (type: PostType, title: string) => {
