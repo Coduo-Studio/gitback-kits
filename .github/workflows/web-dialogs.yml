@@ -1,7 +1,7 @@
 name: web-dialogs
 on:
   pull_request:
-    paths: [apps/example-web/**, packages/core/**, pnpm-lock.yaml, .github/workflows/web-dialogs.yml]
+    paths: [apps/example-web/**, apps/staging-board.json, packages/core/**, pnpm-lock.yaml, .github/workflows/web-dialogs.yml]
 permissions: { contents: read }
 concurrency:
   group: web-dialogs-${{ github.ref }}

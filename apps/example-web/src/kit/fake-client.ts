@@ -6,33 +6,37 @@ export const NEXT_ANSWERS: NextAnswer[] = ["sent", "held", "dropped", "failed"];
 export const SAMPLE_MATCHES: KitMatch[] = [
   { id: "export-csv", title: "Export a board to CSV", votes: 14 },
   { id: "spreadsheet", title: "Download all items as a spreadsheet", votes: 6 },
+  { id: "read-only-copy", title: "Share a read-only copy of a board with people who do not have a GitHub account", votes: 3 },
 ];
 
-const MENTIONS_EXPORT = /export|csv|spreadsheet/i;
+const MENTIONS_EXPORT = /export|csv|spreadsheet|download|share/i;
 const FAKE_POST_URL = "https://gitback.us";
 
-export type FakeClient = GitbackKitClient & { nextAnswer: NextAnswer };
+export type FakeClient = GitbackKitClient & { nextAnswer: NextAnswer; replyEmails: ReadonlyMap<string, string> };
 
 export function createFakeClient({
-  matches = (text: string) => (MENTIONS_EXPORT.test(text) ? SAMPLE_MATCHES : []),
-}: { matches?: (text: string) => KitMatch[] } = {}): FakeClient {
+  matches = (title: string) => (MENTIONS_EXPORT.test(title) ? SAMPLE_MATCHES : []),
+}: { matches?: (title: string) => KitMatch[] } = {}): FakeClient {
   const found = new Map<string, KitMatch>();
   const myVotes = new Set<string>();
+  const replyEmails = new Map<string, string>();
+  let postCount = 0;
   const totalVotes = (matchId: string) => {
     const match = found.get(matchId);
     if (!match) throw new Error(`No match ${matchId} was found before this Vote`);
     return match.votes + (myVotes.has(matchId) ? 1 : 0);
   };
-  const postAnswers: Record<NextAnswer, PostAnswer> = {
-    sent: { kind: "written", url: FAKE_POST_URL },
-    held: { kind: "held" },
-    dropped: { kind: "dropped" },
-    failed: { kind: "failed" },
+  const postAnswers: Record<NextAnswer, (id: string) => PostAnswer> = {
+    sent: (id) => ({ kind: "written", id, url: FAKE_POST_URL }),
+    held: (id) => ({ kind: "held", id }),
+    dropped: () => ({ kind: "dropped" }),
+    failed: () => ({ kind: "failed" }),
   };
   const client: FakeClient = {
     nextAnswer: "sent",
-    findMatches: async (text) =>
-      matches(text).map((match) => {
+    replyEmails,
+    findMatches: async (title) =>
+      matches(title).map((match) => {
         found.set(match.id, match);
         return { ...match, votes: totalVotes(match.id) };
       }),
@@ -44,7 +48,17 @@ export function createFakeClient({
       myVotes.delete(matchId);
       return totalVotes(matchId);
     },
-    post: async () => postAnswers[client.nextAnswer],
+    post: async () => postAnswers[client.nextAnswer](`post-${++postCount}`),
+    saveEmail: async ({ postId, email }) => {
+      if (client.nextAnswer === "failed") return { kind: "failed" };
+      replyEmails.set(postId, email);
+      return { kind: "saved" };
+    },
+    stopEmails: async (postId) => {
+      if (client.nextAnswer === "failed") return { kind: "failed" };
+      replyEmails.delete(postId);
+      return { kind: "stopped" };
+    },
     sendToSupport: async () => (client.nextAnswer === "failed" ? { kind: "failed" } : { kind: "sent" }),
   };
   return client;

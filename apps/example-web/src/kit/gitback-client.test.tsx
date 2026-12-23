@@ -1,8 +1,9 @@
-import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, MAX_QUERY_LENGTH } from "@gitback/core";
+import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, MAX_POST_LENGTH, MAX_QUERY_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App";
+import { MAX_DETAILS_LENGTH } from "./feedback-dialog";
 import { createGitbackKitClient } from "./gitback-client";
 import { localStorageGitbackStorage } from "./storage";
 
@@ -35,13 +36,13 @@ function sentBody(body: unknown): unknown {
   return typeof body === "string" ? JSON.parse(body) : undefined;
 }
 
-function stubbedFetch(answers: Answers) {
+function stubbedFetch(answers: Answers, api = API) {
   window.localStorage.setItem(INSTALL_ID_STORAGE_KEY, INSTALL_ID);
   vi.stubGlobal("Request", JsdomFormRequest);
   const sent: { call: string; authorization: string | null; isForm: boolean; body: unknown }[] = [];
   const fetch = async ({ method, url: href, headers, body }: Request) => {
     const url = new URL(href);
-    const call = `${method} ${url.origin}${url.pathname}`.replace(API, "");
+    const call = `${method} ${url.origin}${url.pathname}`.replace(api, "");
     sent.push({ call, authorization: headers.get("authorization"), isForm: body instanceof FormData, body: sentBody(body) });
     const answer = { "GET /feedback/matches": NO_MATCHES, ...answers }[call];
     if (!answer) throw new Error(`No stubbed answer for ${call}`);
@@ -94,17 +95,27 @@ describe("the real client", () => {
     const { client, sent } = kitClient({ "POST /bugs": WRITTEN });
     const os = "o".repeat(MAX_OS_LENGTH - 1);
     const appVersion = "1".repeat(MAX_APP_VERSION_LENGTH - 1);
-    await client.post({ type: "bug", text: "Hi", os: `${os}😀 more`, appVersion: `${appVersion}😀 more` });
+    await client.post({ type: "bug", title: "Hi", os: `${os}😀 more`, appVersion: `${appVersion}😀 more` });
     expect(sent.map(({ body }) => body)).toEqual([{ text: "Hi", os, appVersion, installId: INSTALL_ID }]);
   });
 
+  test("WEB-08 a bug is sent as one text with a blank line between, and a feature request as title and body", async () => {
+    const { client, sent } = kitClient({ "POST /bugs": WRITTEN, "POST /feedback": WRITTEN });
+    await client.post({ type: "bug", title: "Card jumps back", details: "After a second.", appVersion: "1", os: "x" });
+    await client.post({ type: "feature", title: "Export", details: "To CSV." });
+    expect(sent.map(({ call, body }) => [call, body])).toEqual([
+      ["POST /bugs", { text: "Card jumps back\n\nAfter a second.", appVersion: "1", os: "x", installId: INSTALL_ID }],
+      ["POST /feedback", { kind: "feature", title: "Export", body: "To CSV.", installId: INSTALL_ID }],
+    ]);
+  });
+
   test.each([
-    ["held", { kind: "held" }],
+    ["held", { kind: "held", id: "D_1" }],
     ["dropped", { kind: "dropped" }],
-    ["written", { kind: "written", url: undefined }],
+    ["written", { kind: "written", id: "D_1", url: undefined }],
   ])("WEB-08 a post saved as %s without a link is never answered as failed", async (status, answer) => {
     const { client } = kitClient({ "POST /feedback": { status: 201, body: { id: "D_1", status } } });
-    expect(await client.post({ type: "feature", text: "Export" })).toEqual(answer);
+    expect(await client.post({ type: "feature", title: "Export" })).toEqual(answer);
   });
 
   test.each([
@@ -116,11 +127,29 @@ describe("the real client", () => {
     expect(await client.sendToSupport({ message: "Help", email: "maya@example.com" })).toEqual({ kind: "failed", reason });
   });
 
+  test("WEB-08 saving a post's email and stopping its emails send the post's id", async () => {
+    const answer = (email: boolean) => ({ status: 200, body: { id: "D_1", email } });
+    const { client, sent } = kitClient({ "POST /feedback/email": answer(true), "DELETE /feedback/email": answer(false) });
+    expect(await client.saveEmail({ postId: "D_1", email: "maya@example.com" })).toEqual({ kind: "saved" });
+    expect(await client.stopEmails("D_1")).toEqual({ kind: "stopped" });
+    const authorization = `Bearer ${KEY}`;
+    expect(sent).toEqual([
+      { call: "POST /feedback/email", authorization, isForm: false, body: { postId: "D_1", email: "maya@example.com", installId: INSTALL_ID } },
+      { call: "DELETE /feedback/email", authorization, isForm: false, body: { postId: "D_1", installId: INSTALL_ID } },
+    ]);
+  });
+
+  test("WEB-08 a refused save or stop of a post's emails answers failed with its own reason", async () => {
+    const { client } = kitClient({ "POST /feedback/email": refused(404), "DELETE /feedback/email": refused(503) });
+    expect(await client.saveEmail({ postId: "D_1", email: "maya@example.com" })).toEqual({ kind: "failed", reason: "no-item" });
+    expect(await client.stopEmails("D_1")).toEqual({ kind: "failed", reason: "server" });
+  });
+
   test("WEB-08 a post refused for its key or the limit answers failed with its own reason", async () => {
     const wrongKey = kitClient({ "POST /feedback": refused(401) });
     const spent = kitClient({ "POST /bugs": refused(429) });
-    expect(await wrongKey.client.post({ type: "feedback", text: "Hi" })).toEqual({ kind: "failed", reason: "unauthorized" });
-    expect(await spent.client.post({ type: "bug", text: "Hi" })).toEqual({ kind: "failed", reason: "capped" });
+    expect(await wrongKey.client.post({ type: "feedback", title: "Hi" })).toEqual({ kind: "failed", reason: "unauthorized" });
+    expect(await spent.client.post({ type: "bug", title: "Hi" })).toEqual({ kind: "failed", reason: "capped" });
   });
 });
 
@@ -133,16 +162,16 @@ describe.each(["fake", "real"] as const)("the example's dialogs with the %s clie
   }
 
   test.each([
-    ["Feature", "Feature request sent", "POST /feedback", { kind: "feature", title: "Cards jump back" }],
-    ["Bug", "Bug report sent", "POST /bugs", { text: "Cards jump back", appVersion: "1.4.2", os: "macOS 27.2" }],
-    ["Feedback", "Feedback sent", "POST /feedback", { kind: "feedback", title: "Cards jump back" }],
-  ])("WEB-08 a %s with an image and an email is sent and shows its screen", async (tab, title, call, fields) => {
+    ["Feature", "Feature request sent", "POST /feedback", { kind: "feature", title: "Cards jump back", body: "After a second." }],
+    ["Bug", "Bug report sent", "POST /bugs", { text: "Cards jump back\n\nAfter a second.", appVersion: "1.4.2", os: "macOS 27.2" }],
+    ["Feedback", "Feedback sent", "POST /feedback", { kind: "feedback", title: "Cards jump back", body: "After a second." }],
+  ])("WEB-08 a %s with details and an image is sent and shows its screen", async (tab, title, call, fields) => {
     const { sent, user } = openExample({ [call]: WRITTEN });
     await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
     await user.click(screen.getByRole("button", { name: tab }));
-    await user.type(screen.getByRole("textbox", { name: "Message" }), "Cards jump back");
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Cards jump back");
+    await user.type(screen.getByRole("textbox", { name: "Details, optional" }), "After a second.");
     await user.upload(screen.getByLabelText("Image"), new File([new Uint8Array(3)], "shot.png", { type: "image/png" }));
-    await user.type(screen.getByRole("textbox", { name: /Email for replies/ }), "maya@example.com");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     if (which === "fake") return expect(sent).toEqual([]);
@@ -153,8 +182,44 @@ describe.each(["fake", "real"] as const)("the example's dialogs with the %s clie
       call,
       authorization: `Bearer ${KEY}`,
       isForm: true,
-      body: { ...fields, email: "maya@example.com", installId: INSTALL_ID, screenshot: image },
+      body: { ...fields, installId: INSTALL_ID, screenshot: image },
     });
+  });
+
+  test("WEB-08 I save an email for the post I sent, then stop its emails", async () => {
+    const { sent, user } = openExample({
+      "POST /feedback": WRITTEN,
+      "POST /feedback/email": { status: 200, body: { id: "D_1", email: true } },
+      "DELETE /feedback/email": { status: 200, body: { id: "D_1", email: false } },
+    });
+    await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(await screen.findByRole("textbox", { name: "Email for replies" }), "maya@example.com");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Stop emails" }));
+    expect(await screen.findByRole("textbox", { name: "Email for replies" })).toHaveValue("");
+    if (which === "fake") return expect(sent).toEqual([]);
+    expect(sent.slice(1).map(({ call, body }) => [call, body])).toEqual([
+      ["POST /feedback/email", { postId: "D_1", email: "maya@example.com", installId: INSTALL_ID }],
+      ["DELETE /feedback/email", { postId: "D_1", installId: INSTALL_ID }],
+    ]);
+  });
+
+  test("WEB-08 the longest title and details fit a bug's text exactly", async () => {
+    const { sent, user } = openExample({ "POST /bugs": WRITTEN });
+    await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
+    await user.click(screen.getByRole("button", { name: "Bug" }));
+    await user.click(screen.getByRole("textbox", { name: "Title" }));
+    await user.paste("t".repeat(MAX_TITLE_LENGTH));
+    await user.click(screen.getByRole("textbox", { name: "Details, optional" }));
+    await user.paste("d".repeat(MAX_DETAILS_LENGTH));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("heading", { name: "Bug report sent" });
+    if (which === "fake") return expect(sent).toEqual([]);
+    const { text } = sent[0]!.body as { text: string };
+    expect(text).toBe(`${"t".repeat(MAX_TITLE_LENGTH)}\n\n${"d".repeat(MAX_DETAILS_LENGTH)}`);
+    expect(text).toHaveLength(MAX_POST_LENGTH);
   });
 
   test("WEB-08 a Support message is sent and shows its screen", async () => {
@@ -174,4 +239,20 @@ describe.each(["fake", "real"] as const)("the example's dialogs with the %s clie
     openExample();
     expect(screen.queryAllByRole("combobox", { name: "Next answer" })).toHaveLength(which === "fake" ? 1 : 0);
   });
+});
+
+test.each([
+  ["another server", "https://staging.gitback.us", "https://staging.gitback.us/api/v1"],
+  ["an empty value", "", API],
+  ["no value", undefined, API],
+])("WEB-08 with %s as the base URL the example sends to the right server", async (_, gitbackBaseUrl, api) => {
+  const { sent, fetch } = stubbedFetch({ "POST /feedback": WRITTEN }, api);
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(<App gitbackKey={KEY} gitbackBaseUrl={gitbackBaseUrl} />);
+  await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
+  await user.type(screen.getByRole("textbox", { name: "Title" }), "Hi");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByRole("heading", { name: "Feature request sent" });
+  expect(sent.map(({ call }) => call)).toEqual(["POST /feedback"]);
 });

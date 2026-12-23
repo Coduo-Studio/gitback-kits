@@ -13,7 +13,7 @@ test("the next answer control sets what the fake client answers a post", async (
   render(<App />);
   await user.selectOptions(screen.getByRole("combobox", { name: "Next answer" }), "held");
   await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
-  await user.type(screen.getByRole("textbox", { name: "Message" }), "Dark mode");
+  await user.type(screen.getByRole("textbox", { name: "Title" }), "Dark mode");
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(await screen.findByText("It will be public once the team approves it.")).toBeInTheDocument();
 });
