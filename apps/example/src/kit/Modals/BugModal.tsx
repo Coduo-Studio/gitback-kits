@@ -1,4 +1,5 @@
 import type { GitbackClient } from "@gitback/core";
+import { ACTION_TITLES } from "../actions";
 import { MAX_BUG_DETAILS_LENGTH, sendBug } from "../posts";
 import type { Screenshot } from "../screenshot";
 import { PostModal } from "./PostModal";
@@ -7,7 +8,7 @@ export function BugModal({ client, capturedScreenshot, onClose }: { client: Gitb
   return (
     <PostModal
       client={client}
-      title="Report a bug"
+      title={ACTION_TITLES.bug}
       question="What went wrong?"
       maxDetailsLength={MAX_BUG_DETAILS_LENGTH}
       capturedScreenshot={capturedScreenshot}

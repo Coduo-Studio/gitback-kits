@@ -9,7 +9,9 @@ export type Failure = "refused" | "over-limit" | "offline";
 
 export type SavedPost = { kind: "posted"; id: string; title: string; link?: string } | { kind: "held"; id: string; title: string };
 
-export type Answer = SavedPost | { kind: "failed"; failure: Failure };
+export type FailedSend = { kind: "failed"; failure: Failure };
+
+export type Answer = SavedPost | FailedSend;
 
 export const FAILURE_LINES = {
   refused: "Couldn't post this. Try rewording it.",
@@ -24,7 +26,7 @@ export const osName = () => `${Platform.OS} ${Platform.Version}`;
 const BLANK_LINE = "\n\n";
 export const MAX_BUG_DETAILS_LENGTH = MAX_POST_LENGTH - MAX_TITLE_LENGTH - BLANK_LINE.length;
 
-const failed = (failure: Failure): Answer => ({ kind: "failed", failure });
+const failed = (failure: Failure): FailedSend => ({ kind: "failed", failure });
 const failureOf = (error: { kind: GitbackErrorKind }): Failure => (error.kind === "capped" ? "over-limit" : "offline");
 const oneLine = (text: string) => text.trim().replace(/\s*\n\s*/g, " ");
 
@@ -43,10 +45,19 @@ async function post(draft: Draft, request: (title: string, details: string, atta
   return status === "held" ? { kind: "held", id, title } : { kind: "posted", id, title, link };
 }
 
-export const sendFeedback = (client: GitbackClient, draft: Draft) =>
-  post(draft, (title, details, attachment) => client.feedback({ kind: "feedback", title, ...(details ? { body: details } : {}), ...attachment }));
+const sendFeedbackOf = (kind: "feedback" | "feature") => (client: GitbackClient, draft: Draft) =>
+  post(draft, (title, details, attachment) => client.feedback({ kind, title, ...(details ? { body: details } : {}), ...attachment }));
+
+export const sendFeedback = sendFeedbackOf("feedback");
+export const sendRequest = sendFeedbackOf("feature");
 
 export const sendBug = (client: GitbackClient, draft: Draft) =>
   post(draft, (title, details, attachment) =>
     client.bugs({ text: details ? `${title}${BLANK_LINE}${details}` : title, appVersion: appVersion(), os: osName(), ...attachment }),
   );
+
+export async function sendSupport(client: GitbackClient, draft: { message: string; email: string }): Promise<{ email: string } | FailedSend> {
+  const email = draft.email.trim();
+  const result = await client.support({ message: draft.message.trim(), email });
+  return result.ok ? { email } : failed(failureOf(result.error));
+}

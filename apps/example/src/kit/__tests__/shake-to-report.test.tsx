@@ -2,7 +2,7 @@ import { createGitbackClient } from "@gitback/core";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Accelerometer, type AccelerometerMeasurement } from "expo-sensors";
 import { Text } from "react-native";
-import { GitbackProvider } from "..";
+import { GitbackProvider, type GitbackAction } from "..";
 import { useShakeToReport } from "../shake";
 import { modalToClose } from "../test/acts";
 import { createFakeClient } from "../test/fake-client";
@@ -47,10 +47,10 @@ function Screen({ shakeToReport }: { shakeToReport?: boolean }) {
   return <Text>My app</Text>;
 }
 
-async function renderApp(shakeToReport?: boolean) {
+async function renderApp(shakeToReport?: boolean, actions?: readonly GitbackAction[]) {
   jest.mocked(createGitbackClient).mockReturnValue(createFakeClient().client);
   return render(
-    <GitbackProvider publishableKey="pk_test">
+    <GitbackProvider publishableKey="pk_test" actions={actions}>
       <Screen shakeToReport={shakeToReport} />
     </GitbackProvider>,
   );
@@ -143,4 +143,10 @@ test("SHAKE-01 a shake while Report a bug is open keeps the modal and what I typ
 
   expect(captureScreen).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText("Title")).toHaveDisplayValue("Crash on launch");
+});
+
+test("KIT-06 shake does not listen when Report a bug is left out of my config", async () => {
+  await renderApp(true, ["feedback", "request", "support"]);
+
+  expect(listeners.size).toBe(0);
 });

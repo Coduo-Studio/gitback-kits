@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, Text, View, useColorScheme } from "react-native";
-import { useGitback } from "./src/kit";
+import { ACTION_TITLES, useGitback, type GitbackAction } from "./src/kit";
 
 type SettingsScreenProps = {
   onBack: () => void;
@@ -18,7 +18,14 @@ type Palette = (typeof PALETTE)[keyof typeof PALETTE];
 export const usePalette = (): Palette => PALETTE[useColorScheme() === "dark" ? "dark" : "light"];
 
 export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }: SettingsScreenProps) {
-  const { openFeedback, openBugReport } = useGitback();
+  const { actions, openFeedback, openBugReport, openFeatureRequest, openSupport } = useGitback();
+  const open: Record<GitbackAction, () => void> = {
+    feedback: openFeedback,
+    bug: () => void openBugReport(),
+    request: openFeatureRequest,
+    support: openSupport,
+  };
+  const canReportBugs = actions.includes("bug");
   const palette = usePalette();
   return (
     <View style={[styles.screen, { backgroundColor: palette.screen }]}>
@@ -31,13 +38,16 @@ export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }:
         </Text>
       </View>
       <View style={[styles.group, { backgroundColor: palette.group }]}>
-        <Row label="Send feedback" onPress={openFeedback} />
-        <Row label="Report a bug" onPress={() => void openBugReport()} />
-        <Row label="Shake to report a bug" last>
-          <View>
-            <Switch value={shakeToReport} onValueChange={onShakeToReportChange} accessibilityLabel="Shake to report a bug" />
-          </View>
-        </Row>
+        {actions.map((action, index) => (
+          <Row key={action} label={ACTION_TITLES[action]} last={!canReportBugs && index === actions.length - 1} onPress={open[action]} />
+        ))}
+        {canReportBugs ? (
+          <Row label="Shake to report a bug" last>
+            <View>
+              <Switch value={shakeToReport} onValueChange={onShakeToReportChange} accessibilityLabel="Shake to report a bug" />
+            </View>
+          </Row>
+        ) : null}
       </View>
     </View>
   );

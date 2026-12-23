@@ -1,6 +1,8 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { Accelerometer } from "expo-sensors";
 import type { ComponentType } from "react";
+import { SettingsScreen } from "../SettingsScreen";
+import { ACTION_TITLES, GITBACK_ACTIONS, GitbackProvider } from "../src/kit";
 
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/settings.png") }));
 jest.mock("expo-sensors", () => ({ Accelerometer: { setUpdateInterval: jest.fn(), addListener: jest.fn(() => ({ remove: jest.fn() })) } }));
@@ -38,9 +40,20 @@ test("SHAKE-01 the switch in Settings turns shake to report on, and a shake then
   expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: "file:///tmp/settings.png" });
 });
 
-test.each(["Send feedback", "Report a bug"])("the %s row in Settings opens its modal", async (row) => {
+test.each(["Send feedback", "Report a bug", "Request a feature", "Contact support"])("the %s row in Settings opens its modal", async (row) => {
   const user = await openSettings();
   await user.press(screen.getByRole("button", { name: row }));
 
   expect(await screen.findByRole("header", { name: row })).toBeOnTheScreen();
+});
+
+test.each(GITBACK_ACTIONS)("KIT-06 %s left out of my config has no row in Settings, and the others keep theirs", async (left) => {
+  await render(
+    <GitbackProvider publishableKey="pk_test" actions={GITBACK_ACTIONS.filter((action) => action !== left)}>
+      <SettingsScreen onBack={jest.fn()} shakeToReport={false} onShakeToReportChange={jest.fn()} />
+    </GitbackProvider>,
+  );
+
+  for (const action of GITBACK_ACTIONS) expect(screen.queryAllByRole("button", { name: ACTION_TITLES[action] })).toHaveLength(action === left ? 0 : 1);
+  expect(screen.queryAllByRole("switch", { name: "Shake to report a bug" })).toHaveLength(left === "bug" ? 0 : 1);
 });

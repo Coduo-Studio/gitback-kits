@@ -1,13 +1,14 @@
 import { createGitbackClient, INSTALL_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from "@gitback/core";
-import { fireEvent, render, renderHook, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react-native";
 import { randomUUID } from "expo-crypto";
 import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { useColorScheme } from "react-native";
-import { GitbackProvider, useGitback } from "..";
+import { ACTION_TITLES, GITBACK_ACTIONS, GitbackProvider, useGitback, type GitbackAction } from "..";
 import { secureStoreStorage } from "../storage";
 import { PRIMARY_BUTTON_TEST_ID } from "../Look/controls";
+import { MODAL_TEST_ID } from "../Look/Shell";
 import { SYSTEM_COLORS } from "../Look/theme";
-import { openBugReport, openFeedback } from "../test/render-kit";
+import { openBugReport, openFeedback, openRequest, openSupport, renderKit } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
@@ -49,6 +50,18 @@ test("KIT-03 the Report a bug modal takes my app's theme on its primary button",
   expectBrandOnPrimaryButton();
 });
 
+test.each(["light", "dark"] as const)("KIT-03 my accent, font and corner radius are on Send in Request a feature and Contact support, in %s", async (scheme) => {
+  jest.mocked(useColorScheme).mockReturnValue(scheme);
+  const theme = { colors: { accent: "#2f6b3f" }, fontFamily: "Georgia", radius: 10 };
+  for (const open of [openRequest, openSupport]) {
+    await open(theme);
+    const send = screen.getByTestId(PRIMARY_BUTTON_TEST_ID);
+    expect(send).toHaveStyle({ backgroundColor: "#2f6b3f", borderRadius: 10 });
+    expect(within(send).getByText("Send")).toHaveStyle({ fontFamily: "Georgia", color: SYSTEM_COLORS[scheme].background });
+    await screen.unmount();
+  }
+});
+
 test("KIT-03 an empty modal's Send keeps my accent at 35%", async () => {
   await openFeedback(brand);
   expect(screen.getByTestId(PRIMARY_BUTTON_TEST_ID)).toHaveStyle({ backgroundColor: "#d33682", opacity: 0.35 });
@@ -61,6 +74,35 @@ test("KIT-03 missing theme values follow the system colour scheme", async () => 
 
   expect(screen.getByTestId(PRIMARY_BUTTON_TEST_ID)).toHaveStyle({ backgroundColor: "#d33682" });
   expect(screen.getByRole("header", { name: "Send feedback" })).toHaveStyle({ color: SYSTEM_COLORS.dark.text });
+});
+
+const opensOf = (kit: ReturnType<typeof useGitback>): Record<GitbackAction, () => unknown> => ({
+  feedback: kit.openFeedback,
+  bug: kit.openBugReport,
+  request: kit.openFeatureRequest,
+  support: kit.openSupport,
+});
+
+test.each(GITBACK_ACTIONS)("KIT-06 %s left out of my config has no button and no modal", async (left) => {
+  const { client } = await renderKit({ actions: GITBACK_ACTIONS.filter((action) => action !== left) });
+  for (const action of GITBACK_ACTIONS) expect(screen.queryAllByRole("button", { name: ACTION_TITLES[action] })).toHaveLength(action === left ? 0 : 1);
+  await screen.unmount();
+
+  jest.mocked(createGitbackClient).mockReturnValue(client);
+  const { result } = await renderHook(() => useGitback(), {
+    wrapper: ({ children }) => (
+      <GitbackProvider publishableKey="pk_test" actions={GITBACK_ACTIONS.filter((action) => action !== left)}>
+        {children}
+      </GitbackProvider>
+    ),
+  });
+  await act(async () => opensOf(result.current)[left]());
+  expect(screen.queryByTestId(MODAL_TEST_ID)).toBeNull();
+
+  const [other] = result.current.actions;
+  if (!other) throw new Error("no action is left to open");
+  await act(async () => opensOf(result.current)[other]());
+  expect(screen.getByTestId(MODAL_TEST_ID)).toBeOnTheScreen();
 });
 
 test("the provider builds one core client with my key, base URL and the secure store", async () => {

@@ -7,10 +7,12 @@ export const SHAKE_COOLDOWN_SECONDS = 1;
 const SAMPLE_INTERVAL_MS = 100;
 
 export function useShakeToReport(enabled = false) {
-  const { openBugReport } = useGitback();
+  const { actions, openBugReport } = useGitback();
+
+  const listens = enabled && actions.includes("bug");
 
   useEffect(() => {
-    if (!enabled || __DEV__) return;
+    if (!listens || __DEV__) return;
     let lastShakeAt = -Infinity;
     Accelerometer.setUpdateInterval(SAMPLE_INTERVAL_MS);
     const subscription = Accelerometer.addListener(({ x, y, z, timestamp }) => {
@@ -20,5 +22,5 @@ export function useShakeToReport(enabled = false) {
       void openBugReport();
     });
     return () => subscription.remove();
-  }, [enabled, openBugReport]);
+  }, [listens, openBugReport]);
 }

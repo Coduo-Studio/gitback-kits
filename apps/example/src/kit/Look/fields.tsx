@@ -43,11 +43,16 @@ export function DetailsField(field: FieldProps) {
   return <TextInput {...look} {...field} accessibilityLabel="Details" multiline textAlignVertical="top" style={[styles.input, styles.details, style]} />;
 }
 
+export function MessageField(field: FieldProps) {
+  const { style, ...look } = useInputLook(field.editable);
+  return <TextInput {...look} {...field} accessibilityLabel="Message" multiline autoFocus textAlignVertical="top" style={[styles.input, styles.message, style]} />;
+}
+
 export function EmailField({ placeholder, onSubmit, children, ...field }: FieldProps & { placeholder: string; onSubmit?: () => void; children?: ReactNode }) {
   const theme = useTheme();
   const { style, ...look } = useInputLook(field.editable);
   return (
-    <View style={styles.emailBox}>
+    <View style={[styles.emailBox, children ? styles.emailWithButton : styles.emailAlone]}>
       <Tint opacity={TINT.quiet} radius={innerRadius(theme)} />
       <TextInput
         {...look}
@@ -79,6 +84,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: DETAILS_LINE_HEIGHT,
   },
-  emailBox: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, marginTop: 16, paddingLeft: 14, paddingRight: 6 },
+  message: { flexShrink: 1, minHeight: 72, marginTop: 14, fontSize: 17, lineHeight: 24 },
+  emailBox: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingLeft: 14 },
+  emailWithButton: { marginTop: 16, paddingRight: 6 },
+  emailAlone: { marginTop: 12, paddingRight: 14 },
   email: { flex: 1, height: 44, fontSize: 17 },
 });
