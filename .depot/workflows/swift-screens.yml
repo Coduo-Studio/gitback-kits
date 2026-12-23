@@ -1,0 +1,37 @@
+name: swift-screens
+on:
+  push:
+    branches: ["depot/**"]
+concurrency:
+  group: swift-screens
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  screens:
+    runs-on: depot-macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the snapshot tests
+        timeout-minutes: 8
+        env:
+          TEST_RUNNER_SNAPSHOT_DIR: ${{ github.workspace }}/results/snapshots
+        run: |
+          set -o pipefail
+          mkdir -p results/snapshots
+          {
+            brew install --quiet xcodegen
+            xcodegen generate --spec apps/example-swift/project.yml
+            xcodebuild test \
+              -project apps/example-swift/GitbackKitExample.xcodeproj \
+              -scheme GitbackKitExample \
+              -destination "platform=iOS Simulator,name=iPhone 17" \
+              CODE_SIGNING_ALLOWED=NO
+          } 2>&1 | tee build.log
+      - name: Push the end of the log and the PNGs to depot-results
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results
+          tail -n 400 build.log > results/log.txt || true
+          .depot/push-results.sh results

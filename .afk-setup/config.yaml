@@ -29,6 +29,7 @@ baselineChecks:
   - pnpm run typecheck
   - pnpm run test
   - scripts/no-comments
+  - swift test
 
 # Not `link: [node_modules]`: a pnpm workspace keeps a node_modules in every
 # package, and a linked root would resolve @gitback/core to the main checkout's
@@ -98,7 +99,7 @@ roles:
     network: ["docs.expo.dev"]
     always: [coduo-implement, karpathy-guidelines]
     offer: [emil-design-eng, baseline-ui, ponytail, tdd]
-    notes: "This repo holds the Gitback in-app feedback kits: packages/core (@gitback/core, a typed client for Gitback's /v1 API, tested with vitest and msw) and packages/expo (@gitback/expo, React Native components, tested with jest-expo and @testing-library/react-native), plus apps/example, an Expo app that uses the kit. The /v1 contract is packages/core/spec/openapi.json, a pinned copy of the Gitback repo's api-docs/openapi.json; never edit it by hand. Expo is SDK 58: read https://docs.expo.dev/versions/v58.0.0/ before using an Expo or React Native API, never recall it from memory. Run apps with the Expo CLI, never a bare React Native command; ios/ and android/ are generated and gitignored. Every dependency is installed on main: never add one to a package.json; if an import is missing, stop and say so. No code comments: scripts/no-comments fails the gate on any new one, so put the fact in a name, a constant or a test."
+    notes: "This repo holds the Gitback in-app feedback kits: packages/core (@gitback/core, a typed client for Gitback's /v1 API, tested with vitest and msw) and apps/example, an Expo app with the Expo kit as copyable source in src/kit (React Native components, tested with jest-expo and @testing-library/react-native). apps/example-swift holds the SwiftUI kit: the root Package.swift builds its Kit/Core, tested with swift test on Linux; its screens build only on a Depot Mac, which a push to depot/** starts, so never push such a branch. The /v1 contract is packages/core/spec/openapi.json, a pinned copy of the Gitback repo's api-docs/openapi.json; never edit it by hand. Expo is SDK 58: read https://docs.expo.dev/versions/v58.0.0/ before using an Expo or React Native API, never recall it from memory. Run apps with the Expo CLI, never a bare React Native command; ios/ and android/ are generated and gitignored. Every dependency is installed on main: never add one to a package.json; if an import is missing, stop and say so. No code comments: scripts/no-comments fails the gate on any new one, so put the fact in a name, a constant or a test."
   integrator:
     offer: [resolving-merge-conflicts]
 
