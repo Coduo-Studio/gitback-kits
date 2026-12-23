@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, "..");
 const mapRow = /^\|\s*([A-Z]+-\d{2})\s*\|/;
 const leadingId = /^([A-Z]+-\d{2})(?=\s|$)/;
 const testName = /(?:\b(?:it|test|journey|serverProvedOnStaging)|@Test)(?:\.(?:only|skip|todo|each\([^)]*\)|skipIf\([^)]*\)|if\([^)]*\)))?\(\s*(['"`])(.*?)\1/g;
-const testFile = /\.test\.(?:ts|tsx|mjs)$|^apps\/example-swift\/(?:Core|Snapshot)Tests\/.*\.swift$/;
+const testFile = /\.test\.(?:ts|tsx|mjs)$|^apps\/example-swift\/(?:Core|Snapshot)Tests\/.*\.swift$|^apps\/example-web\/browser-tests\/.*\.spec\.ts$/;
 const testProof = /test: `([^`]+)` › `([^`]+)`/g;
 const planned = /^planned:/;
 const self = "scripts/feature-map.test.mjs";

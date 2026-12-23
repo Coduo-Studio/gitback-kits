@@ -10,6 +10,7 @@ android/
 !.env.example
 .DS_Store
 coverage/
+apps/example-web/test-results/
 .claude/settings.local.json
 .build/
 .swiftpm/
