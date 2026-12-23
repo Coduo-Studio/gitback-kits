@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+results=$PWD/build/results
+rm -rf "$results"
+mkdir -p "$results/snapshots"
+exec > >(tee "$results/log.txt") 2>&1
+
+step() {
+  local name=$1 started=$SECONDS
+  shift
+  echo "== $name"
+  "$@"
+  echo "== $name: $((SECONDS - started))s"
+}
+
+step "Swift tests" swift test --package-path ../..
+command -v xcodegen >/dev/null || step "Install XcodeGen" brew install --quiet xcodegen
+step "Generate the project" xcodegen generate
+step "Build the app" xcodebuild build-for-testing \
+  -project GitbackKitExample.xcodeproj -scheme GitbackKitExample \
+  -destination "platform=iOS Simulator,name=iPhone 17" \
+  -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO -quiet
+export TEST_RUNNER_SNAPSHOT_DIR=$results/snapshots
+step "Draw the screens" xcodebuild test-without-building \
+  -project GitbackKitExample.xcodeproj -scheme GitbackKitExample \
+  -destination "platform=iOS Simulator,name=iPhone 17" \
+  -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO

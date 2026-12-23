@@ -1,0 +1,15 @@
+name: swift-screens
+on:
+  pull_request:
+    paths: [apps/example-swift/**, Package.swift, .github/workflows/swift-screens.yml]
+permissions: { contents: read }
+concurrency:
+  group: swift-screens-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    uses: Coduo-Studio/coduo-ci/.github/workflows/mac.yml@main
+    with:
+      run: apps/example-swift/check-on-mac
+      results: apps/example-swift/build/results
+      timeout-minutes: 20
