@@ -25,7 +25,7 @@ export function Thumbnail({ uri, disabled, onRemove }: ThumbnailProps) {
   const { colors } = theme;
   const borderRadius = innerRadius(theme);
   return (
-    <View style={[styles.slot, { opacity: disabled ? 0.5 : 1 }]}>
+    <View collapsable={false} style={[styles.slot, { opacity: disabled ? 0.5 : 1 }]}>
       <Image accessible accessibilityRole="image" accessibilityLabel="Screenshot" source={{ uri }} resizeMode="cover" style={[THUMBNAIL, { borderRadius }]} />
       <View pointerEvents="none" style={[styles.edge, { borderColor: colors.muted, borderRadius }]} />
       <Pressable
