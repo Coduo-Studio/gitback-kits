@@ -33,7 +33,7 @@ struct GitbackResultCard: View {
         } label: {
           HStack(spacing: 6) {
             Text(GitbackWords.viewPost)
-            Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold))
+            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold))
           }
         }
         .buttonStyle(GitbackButtonStyle(kind: .quiet))
@@ -59,7 +59,7 @@ struct GitbackResultCard: View {
       .disabled(form.isChangingReplyEmail)
       .onSubmit(save)
       Button(GitbackWords.save, action: save)
-        .buttonStyle(.plain)
+        .buttonStyle(GitbackBareButtonStyle())
         .gitbackText(.primary)
         .foregroundStyle(form.canSaveReplyEmail ? theme.accent : theme.muted.opacity(0.5))
         .padding(.horizontal, 10)

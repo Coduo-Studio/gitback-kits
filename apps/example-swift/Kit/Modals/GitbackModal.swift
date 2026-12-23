@@ -129,9 +129,10 @@ struct GitbackModal: View {
     } else {
       GitbackScreenshotButton(form: form, kind: .quiet, isPicking: $isPicking) {
         HStack(spacing: 6) {
-          Image(systemName: "photo").font(.system(size: 15, weight: .medium))
+          GitbackPhotoGlyph(size: 18)
           Text(GitbackWords.addScreenshot)
         }
+        .padding(.leading, -2)
       }
       .transition(GitbackMotion.contentFade)
     }

@@ -29,7 +29,7 @@ struct GitbackTabBar: View {
         .background { if isSelected { selectedFill } }
         .contentShape(Rectangle().inset(by: -4))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(GitbackBareButtonStyle())
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 

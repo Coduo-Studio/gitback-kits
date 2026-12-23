@@ -51,6 +51,7 @@ final class SnapshotStage {
     let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]))
     let format = UIGraphicsImageRendererFormat()
     format.scale = 2
+    format.preferredRange = .standard
     var isDrawn = false
     let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
       isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)

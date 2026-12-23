@@ -19,6 +19,12 @@ struct GitbackButtonStyle: ButtonStyle {
   }
 }
 
+struct GitbackBareButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+  }
+}
+
 private struct GitbackButtonBody<Label: View>: View {
   private static var tapArea: CGFloat { 44 }
 
@@ -71,7 +77,8 @@ private struct GitbackButtonBody<Label: View>: View {
 
   private var sidePadding: CGFloat {
     switch kind {
-    case .quiet, .vote, .primary, .cancel: 12
+    case .quiet: 14
+    case .vote, .primary, .cancel: 12
     case .close, .round, .roundPrimary: 0
     }
   }
@@ -80,7 +87,10 @@ private struct GitbackButtonBody<Label: View>: View {
 
   private var opacity: Double {
     if isEnabled || isBusy { return 1 }
-    return kind == .primary || kind == .roundPrimary ? 0.35 : 0.5
+    return switch kind {
+    case .primary, .round, .roundPrimary: 0.35
+    case .cancel, .quiet, .close, .vote: 0.5
+    }
   }
 }
 
@@ -93,7 +103,7 @@ private struct GitbackSurface: ViewModifier {
   func body(content: Content) -> some View {
     if #available(iOS 26, *), theme.usesGlassWhereAvailable {
       content
-        .foregroundStyle(isAccented ? theme.background : quietInk)
+        .foregroundStyle(isAccented ? theme.background : theme.text)
         .glassEffect(.regular.tint(isAccented ? theme.accent : nil).interactive(isInteractive), in: shape)
     } else {
       content
@@ -121,9 +131,10 @@ private struct GitbackSurface: ViewModifier {
 
   private var isFilled: Bool { isAccented || (isVote && isPressed) }
 
-  private var quietInk: Color { kind == .close ? theme.muted : theme.text }
-
-  private var flatInk: Color { isVote ? theme.accent : quietInk }
+  private var flatInk: Color {
+    if isVote { return theme.accent }
+    return kind == .close ? theme.muted : theme.text
+  }
 
   private var flatFill: Color {
     if isFilled { return theme.accent }

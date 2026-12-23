@@ -45,6 +45,15 @@ struct ScreenSnapshotTests {
       page(.requestVoted), named: "screen-brand", look: .flatLight, theme: Self.brand, isKeyboardUp: true)
   }
 
+  @Test func largeText() async throws {
+    try await draw(
+      modal(.requestVoted).environment(\.dynamicTypeSize, .accessibility2), named: "modal-large-text",
+      look: .flatLight, isKeyboardUp: true)
+    try await draw(
+      page(.requestVoted).environment(\.dynamicTypeSize, .accessibility2), named: "screen-large-text",
+      look: .flatLight, isKeyboardUp: true)
+  }
+
   private func draw(
     _ view: some View, named name: String, look: SnapshotLook, theme: GitbackTheme? = nil, isKeyboardUp: Bool
   ) async throws {

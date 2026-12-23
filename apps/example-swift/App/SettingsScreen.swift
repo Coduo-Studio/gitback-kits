@@ -56,7 +56,7 @@ struct SettingsScreen: View {
         Spacer()
         Image(systemName: "chevron.right")
           .font(.footnote.weight(.semibold))
-          .foregroundStyle(.tertiary)
+          .foregroundStyle(Color(uiColor: .tertiaryLabel))
           .accessibilityHidden(true)
       }
       .contentShape(.rect)

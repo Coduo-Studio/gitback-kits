@@ -93,7 +93,7 @@ struct GitbackThumbnail: View {
   var body: some View {
     let shape = GitbackTheme.rounded(theme.innerRadius)
     GitbackThumbnailImage(data: form.screenshotLoad == nil ? form.screenshot : nil)
-      .frame(width: Self.size.width, height: Self.size.height)
+      .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
       .background(theme.quietTint)
       .clipShape(shape)
       .overlay { shape.strokeBorder(theme.muted, lineWidth: 0.5) }
@@ -116,7 +116,7 @@ struct GitbackThumbnail: View {
         .frame(width: 44, height: 44)
         .contentShape(.rect)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(GitbackBareButtonStyle())
     .disabled(form.isSending)
     .accessibilityLabel(GitbackWords.removeScreenshot)
   }

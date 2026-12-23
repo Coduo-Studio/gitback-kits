@@ -17,7 +17,7 @@ struct GitbackComposer: View {
         words
         if form.action.takesScreenshot {
           GitbackScreenshotButton(form: form, kind: .round, isPicking: $isPicking) {
-            Image(systemName: "photo").font(.system(size: 18, weight: .medium))
+            GitbackPhotoGlyph(size: 22)
           }
           .transition(GitbackMotion.contentFade)
         }
