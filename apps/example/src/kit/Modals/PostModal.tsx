@@ -1,12 +1,13 @@
-import { MAX_TITLE_LENGTH, type GitbackClient } from "@gitback/core";
+import type { GitbackClient } from "@gitback/core";
 import { useRef, useState } from "react";
+import type { GitbackAction } from "../actions";
 import { DetailsField, TitleField, type FieldHandle } from "../Look/fields";
 import { MatchRows } from "../Look/MatchRows";
 import { useModalMotion } from "../Look/motion";
 import { ScreenshotSlot } from "../Look/ScreenshotSlot";
 import { Shell, Well } from "../Look/Shell";
 import { useMatches } from "../matches";
-import type { Answer, Draft } from "../posts";
+import { fieldLimits, fitsAction, type Answer, type Draft } from "../posts";
 import { chooseScreenshot, type Screenshot } from "../screenshot";
 import { useSending } from "../sending";
 import { ResultStep } from "./ResultStep";
@@ -14,21 +15,23 @@ import { WriteFooter } from "./WriteFooter";
 
 type PostModalProps = {
   client: GitbackClient;
+  action: GitbackAction;
   title: string;
   question: string;
-  maxDetailsLength: number;
   capturedScreenshot?: Screenshot | null;
   showsMatches?: boolean;
   send: (client: GitbackClient, draft: Draft) => Promise<Answer>;
   onClose: () => void;
 };
 
-export function PostModal({ client, title, question, maxDetailsLength, capturedScreenshot = null, showsMatches = false, send, onClose }: PostModalProps) {
+export function PostModal({ client, action, title, question, capturedScreenshot = null, showsMatches = false, send, onClose }: PostModalProps) {
   const motion = useModalMotion(onClose);
   const detailsField = useRef<FieldHandle>(null);
   const [draft, setDraft] = useState<Draft>({ title: "", details: "", screenshot: capturedScreenshot });
   const { sending, failure, sent, submit, showFailure, clearFailure } = useSending(motion, () => send(client, draft));
   const { matches, voted, lookUp, stopLookingUp, toggleVote } = useMatches(client, motion.animateNextChange);
+
+  const limits = fieldLimits(action, draft);
 
   const edit = (change: Partial<Draft>) => {
     if ("screenshot" in change) motion.animateNextChange();
@@ -67,7 +70,7 @@ export function PostModal({ client, title, question, maxDetailsLength, capturedS
               value={draft.title}
               onChangeText={editTitle}
               placeholder={question}
-              maxLength={MAX_TITLE_LENGTH}
+              maxLength={limits.title}
               editable={!sending}
               onSubmit={() => detailsField.current?.focus()}
             />
@@ -76,7 +79,7 @@ export function PostModal({ client, title, question, maxDetailsLength, capturedS
               value={draft.details}
               onChangeText={(text) => edit({ details: text })}
               placeholder="Details (optional)"
-              maxLength={maxDetailsLength}
+              maxLength={limits.details}
               editable={!sending}
             />
             <ScreenshotSlot
@@ -89,7 +92,7 @@ export function PostModal({ client, title, question, maxDetailsLength, capturedS
           <WriteFooter
             failure={failure}
             sending={sending}
-            canSend={draft.title.trim().length > 0}
+            canSend={draft.title.trim().length > 0 && fitsAction(action, draft)}
             closeLabel={voted.size > 0 ? "Done" : "Cancel"}
             onClose={motion.close}
             onSend={sendDraft}

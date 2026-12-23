@@ -5,7 +5,7 @@ import { RoundButton } from "../Look/controls";
 import { ComposerField, DetailsField, type FieldHandle } from "../Look/fields";
 import { Thumbnail } from "../Look/ScreenshotSlot";
 import { useTheme, wellRadius } from "../Look/theme";
-import { FIELD_LIMITS, type Draft } from "../posts";
+import { fieldLimits, type Draft } from "../posts";
 
 type ComposerProps = {
   tab: GitbackAction;
@@ -23,7 +23,7 @@ export function Composer({ tab, draft, sending, canSend, onEdit, onAddScreenshot
   const theme = useTheme();
   const detailsField = useRef<FieldHandle>(null);
   const isSupport = tab === "support";
-  const limits = FIELD_LIMITS[tab];
+  const limits = fieldLimits(tab, draft);
   return (
     <View style={[styles.composer, { backgroundColor: theme.colors.background, borderRadius: wellRadius(theme) }]}>
       {draft.screenshot && !isSupport ? (

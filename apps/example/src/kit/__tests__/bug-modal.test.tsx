@@ -40,8 +40,9 @@ test("BUG-01 I send a bug and it carries the screenshot taken before the modal o
   expect(screen.getByText(TITLE)).toBeOnTheScreen();
   expect(board.bugs).toEqual([{ text: `${TITLE}\n\n${DETAILS}`, appVersion: "2.4.0", os: OS, screenshot: expect.any(Blob) }]);
   const sent = board.bugs[0]?.screenshot;
-  expect(sent?.type).toBe("image/png");
-  expect(await sent?.text()).toBe("png bytes");
+  expect(sent?.type).toBe("image/jpeg");
+  expect(await sent?.text()).toBe("screen bytes");
+  expect(captureScreen).toHaveBeenCalledWith({ format: "jpg", quality: 0.8 });
 });
 
 test("BUG-01 View post opens the bug on the Board", async () => {
@@ -152,14 +153,30 @@ test("Report a bug still opens when the capture fails, with Add screenshot in it
   expect(screen.getByRole("button", { name: "Add screenshot" })).toBeOnTheScreen();
 });
 
-test("the longest title and details fit in one bug", async () => {
+test("BUG-01 either field can take all the room of a bug, and together they stop at its limit", async () => {
   const { board, user } = await openBugReport();
-  await typeTitle("t".repeat(screen.getByLabelText("Title").props.maxLength));
-  await typeDetails("d".repeat(screen.getByLabelText("Details").props.maxLength));
+  const room = (field: string) => screen.getByLabelText(field).props.maxLength;
+  expect(room("Title")).toBe(MAX_POST_LENGTH);
+  await typeTitle("t".repeat(MAX_POST_LENGTH));
+  expect(room("Details")).toBe(0);
+  await typeTitle("t".repeat(3000));
+  await typeDetails("d".repeat(room("Details")));
+  expect(room("Title")).toBe(3000);
   await press(user, "Send");
 
   await screen.findByRole("header", { name: "Posted" });
+  expect(board.bugs[0]?.text).toBe(`${"t".repeat(3000)}\n\n${"d".repeat(1998)}`);
   expect(board.bugs[0]?.text).toHaveLength(MAX_POST_LENGTH);
+});
+
+test("BUG-01 a bug keeps its line breaks, and the result card shows its title on one line", async () => {
+  const { board, user } = await openBugReport();
+  await typeTitle(" Steps:\n1. Open Settings\n");
+  await press(user, "Send");
+
+  await screen.findByRole("header", { name: "Posted" });
+  expect(screen.getByText("Steps: 1. Open Settings")).toBeOnTheScreen();
+  expect(board.bugs[0]?.text).toBe("Steps:\n1. Open Settings");
 });
 
 test("Android's back press closes Report a bug", async () => {

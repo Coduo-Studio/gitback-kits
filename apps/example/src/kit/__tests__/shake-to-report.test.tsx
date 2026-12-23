@@ -8,7 +8,7 @@ import { modalToClose } from "../test/acts";
 import { createFakeClient } from "../test/fake-client";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
-jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
+jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.jpg") }));
 jest.mock("expo-sensors", () => {
   const listeners = new Set<(mockMeasurement: { x: number; y: number; z: number; timestamp: number }) => void>();
   return {
@@ -74,7 +74,7 @@ test("SHAKE-01 a shake opens Report a bug with the captured screenshot when the 
   await shake(10);
 
   expect(await screen.findByRole("header", { name: "Report a bug" })).toBeOnTheScreen();
-  expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: "file:///tmp/screen.png" });
+  expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: "file:///tmp/screen.jpg" });
 });
 
 test("SHAKE-01 one shake opens Report a bug once, and a later shake opens it again", async () => {
@@ -161,7 +161,7 @@ test("SCREEN-09 a shake hands my screen the captured screenshot instead of openi
     </GitbackProvider>,
   );
   await shake(10);
-  expect(showBugScreen.mock.calls).toEqual([[{ uri: "file:///tmp/screen.png", type: "image/png" }]]);
+  expect(showBugScreen.mock.calls).toEqual([[{ uri: "file:///tmp/screen.jpg", type: "image/jpeg" }]]);
   expect(reportABugShown()).toBe(false);
 
   await fireEvent.press(screen.getByRole("button", { name: "Send feedback" }));

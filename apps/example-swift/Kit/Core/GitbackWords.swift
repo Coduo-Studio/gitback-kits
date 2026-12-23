@@ -66,7 +66,7 @@ enum GitbackWords {
     switch failure {
     case .refused: refused
     case .overLimit: overLimit
-    case .wrongKey, .boardClosed, .notFound, .screenshotTooLarge, .screenshotNotPNGOrJPEG, .server, .offline: offline
+    case .invalid, .wrongKey, .boardClosed, .notFound, .screenshotTooLarge, .screenshotNotPNGOrJPEG, .server, .offline: offline
     }
   }
 }

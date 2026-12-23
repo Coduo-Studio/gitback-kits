@@ -29,7 +29,7 @@ struct GitbackWordsTests {
     #expect(GitbackWords.line(for: .refused) == "Couldn't post this. Try rewording it.")
     #expect(GitbackWords.line(for: .overLimit) == "Couldn't post this right now. Try again later.")
     let others: [GitbackFailure] = [
-      .offline, .wrongKey, .boardClosed, .notFound, .screenshotTooLarge, .screenshotNotPNGOrJPEG, .server,
+      .offline, .invalid, .wrongKey, .boardClosed, .notFound, .screenshotTooLarge, .screenshotNotPNGOrJPEG, .server,
     ]
     for failure in others {
       #expect(GitbackWords.line(for: failure) == "Couldn't send. Try again.")

@@ -123,7 +123,7 @@ struct GitbackClientTests {
   }
 
   @Test(arguments: [
-    (400, GitbackFailure.refused), (401, .wrongKey), (403, .boardClosed), (404, .notFound),
+    (400, GitbackFailure.invalid), (401, .wrongKey), (403, .boardClosed), (404, .notFound),
     (413, .screenshotTooLarge), (415, .screenshotNotPNGOrJPEG), (429, .overLimit), (500, .server), (503, .server),
   ])
   func eachRefusalHasItsName(status: Int, expected: GitbackFailure) async {

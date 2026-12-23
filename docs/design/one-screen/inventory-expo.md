@@ -45,7 +45,7 @@ The status bar, the home bar and the keyboard on every board are the system's. T
 | Send, round, off at 35% until there is a title | present | |
 | Thumbnail in its own row above the text, with Remove | present | |
 | Title, details, screenshot and email kept when the tab changes | extra | No board draws a switch. |
-| Text over the next tab's limit is kept | extra | Only a long Support message can do this. On Feedback and Request the whole text goes into the body and the title is cut. Over 5,000 characters Send stays off, with no line that says why. |
+| Text over the next tab's limit is kept | extra | Three texts can do this: a long Support message, a bug whose first field is over 200 characters, and details from Feedback or Request that pass 5,000 together with the title on Bug. On Feedback and Request a first field over 200 characters goes into the body with the details, and the title is cut. When the text sent would pass 5,000 characters Send stays off, with no line that says why. |
 
 ## 05 and 06 Request: matches loading, one voted
 
@@ -64,7 +64,7 @@ The status bar, the home bar and the keyboard on every board are the system's. T
 |---|---|---|
 | "Your email", 60 high, above the composer | present | With the email keyboard. |
 | "How can we help?" | present | Return starts a new line. |
-| No details and no screenshot | present | Both are kept for the other tabs and not sent. |
+| No details and no screenshot | present | Both are kept for the other tabs and not sent, also after the message is sent. |
 | Send, off until there is a message and a valid email | present | |
 
 ## 09 Sending

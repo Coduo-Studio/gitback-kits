@@ -81,7 +81,7 @@ final class GitbackForm {
       let typed = accepted(newValue, over: draft.title, limit: draft.titleLimit(for: action))
       guard typed != draft.title else { return }
       draft.title = typed
-      draftChanged()
+      draftChanged(to: typed)
       lookUpMatches()
     }
   }
@@ -92,7 +92,7 @@ final class GitbackForm {
       let typed = accepted(newValue, over: draft.details, limit: draft.detailsLimit(for: action))
       guard typed != draft.details else { return }
       draft.details = typed
-      draftChanged()
+      draftChanged(to: typed)
     }
   }
 
@@ -149,6 +149,7 @@ final class GitbackForm {
       guard !Task.isCancelled else { return }
       screenshot = loaded ?? screenshot
       screenshotLoad = nil
+      if loaded == nil, action.takesScreenshot { failure = .offline }
     }
   }
 
@@ -163,7 +164,7 @@ final class GitbackForm {
   }
 
   func toggleVote(on match: GitbackMatch) async {
-    guard pendingVotes.insert(match.id).inserted else { return }
+    guard !isSending, pendingVotes.insert(match.id).inserted else { return }
     defer { pendingVotes.remove(match.id) }
     votedSinceLookup.insert(match.id)
     let wasVoted = voted.contains(match.id)
@@ -189,7 +190,7 @@ final class GitbackForm {
     defer { isSending = false }
     do throws(GitbackFailure) {
       let sent = try await deliver()
-      clearDraft()
+      clearWhatWasSent()
       result = sent
     } catch {
       failure = error
@@ -245,9 +246,9 @@ final class GitbackForm {
     }
     return switch receipt {
     case .posted(let id, let link):
-      .post(GitbackPost(id: id, title: draft.trimmedTitle, link: link, isHeld: false))
+      .post(GitbackPost(id: id, title: draft.titleOnOneLine, link: link, isHeld: false))
     case .held(let id):
-      .post(GitbackPost(id: id, title: draft.trimmedTitle, link: nil, isHeld: true))
+      .post(GitbackPost(id: id, title: draft.titleOnOneLine, link: nil, isHeld: true))
     }
   }
 
@@ -279,18 +280,22 @@ final class GitbackForm {
     }
   }
 
-  private func draftChanged() {
+  private func draftChanged(to typed: String) {
     failure = nil
-    if !draft.whole.isEmpty { result = nil }
+    if !Self.trimmed(typed).isEmpty { result = nil }
   }
 
-  private func clearDraft() {
-    draft = GitbackDraft()
+  private func clearWhatWasSent() {
     typedReplyEmail = ""
-    screenshot = nil
-    cancelScreenshotLoad()
     matches = .none
     hasAnsweredLookup = false
+    guard action != .support else {
+      draft.title = ""
+      return
+    }
+    draft = GitbackDraft()
+    screenshot = nil
+    cancelScreenshotLoad()
   }
 
   private func cancelScreenshotLoad() {

@@ -4,7 +4,7 @@ import { STAGE_TEST_ID } from "../Look/Shell";
 import { openBugReport, openFeedback, openRequest, openSupport } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
-jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
+jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.jpg") }));
 
 const WINDOW_HEIGHT = Dimensions.get("window").height;
 const KEYBOARD_HEIGHT = 336;

@@ -105,7 +105,7 @@ All four show unless you pass `actions`:
 <GitbackProvider publishableKey={key} actions={["feedback", "bug", "request"]}>
 ```
 
-An action you leave out never opens, and its ready-made button draws nothing and it has no tab on the one screen. Leaving out `bug` also turns shake to report off.
+An action you leave out never opens: its ready-made button draws nothing, and it has no tab on the one screen. Leaving out `bug` also turns shake to report off.
 
 To draw your own Settings rows, go through `actions` from `useGitback()` and take each label from `ACTION_TITLES`. They come in one fixed order: feedback, bug, request, support.
 

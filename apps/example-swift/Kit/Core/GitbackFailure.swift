@@ -1,5 +1,6 @@
 enum GitbackFailure: Error, Equatable, Sendable {
   case refused
+  case invalid
   case wrongKey
   case boardClosed
   case notFound
@@ -12,7 +13,7 @@ enum GitbackFailure: Error, Equatable, Sendable {
   init(status: Int) {
     self =
       switch status {
-      case 400: .refused
+      case 400: .invalid
       case 401: .wrongKey
       case 403: .boardClosed
       case 404: .notFound

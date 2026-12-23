@@ -57,7 +57,7 @@ function Page({ capturedScreenshot = null, onBack, style, tabs, tab, onSelect }:
   const [email, setEmail] = useState("");
   const { matches, voted, lookUp, stopLookingUp, toggleVote } = useMatches(client, motion.animateNextChange);
   const startNextPost = () => {
-    setDraft({ title: "", details: "", screenshot: null });
+    setDraft((current) => (tab === "support" ? { ...current, title: "" } : { title: "", details: "", screenshot: null }));
     lookUp("");
   };
   const { sending, failure, sent, submit, showFailure, clearFailure, clearSent } = useSending<Sent>(motion, () => SEND[tab](client, draft, email), startNextPost);

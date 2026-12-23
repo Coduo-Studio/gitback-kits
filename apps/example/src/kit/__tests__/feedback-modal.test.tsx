@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Keyboard, Linking, Platform, TextInput } from "react-native";
 import { FAILURE_LINES } from "../posts";
-import { ANSWERED_FAILURES, choosePhoto, modalToClose, PHOTO_URI, press, pressAndroidBack, serveScreenshotFiles, tapOutside, typeDetails, typeTitle } from "../test/acts";
+import { ANSWERED_FAILURES, choosePhoto, modalToClose, PHOTO_URI, pickPhotoOfType, press, pressAndroidBack, serveScreenshotFiles, tapOutside, typeDetails, typeTitle } from "../test/acts";
 import { itemLink } from "../test/fake-client";
 import { openFeedback } from "../test/render-kit";
 
@@ -173,6 +173,31 @@ test("KIT-02 I choose a photo and it is sent with my feedback", async () => {
   const sent = board.posts[0]?.screenshot;
   expect(sent?.type).toBe("image/jpeg");
   expect(await sent?.text()).toBe("jpeg bytes");
+});
+
+test.each(["image/heic", "image/webp", "image/gif"])("KIT-02 on iOS a photo that stays %s is refused at once, and my feedback can still be sent", async (type) => {
+  const { board, user } = await openFeedback();
+  await pickPhotoOfType(user, type);
+  expect(await screen.findByRole("alert")).toHaveTextContent(FAILURE_LINES.offline);
+  expect(screen.queryByLabelText("Screenshot")).toBeNull();
+  await typeTitle(TITLE);
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(board.posts).toEqual([{ kind: "feedback", title: TITLE }]);
+});
+
+test.each([
+  ["image/heic", "image/jpeg"],
+  ["image/webp", "image/jpeg"],
+  ["image/png", "image/png"],
+])("KIT-02 on Android, where the picker writes a new file, a photo that was %s is sent as %s", async (original, sentAs) => {
+  jest.replaceProperty(Platform, "OS", "android");
+  const { board, user } = await openFeedback();
+  await typeTitle(TITLE);
+  await choosePhoto(user, original);
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(board.posts[0]?.screenshot?.type).toBe(sentAs);
 });
 
 test("KIT-02 I remove a chosen photo and my feedback is sent without it", async () => {

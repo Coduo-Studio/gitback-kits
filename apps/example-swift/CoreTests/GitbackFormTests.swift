@@ -142,6 +142,30 @@ struct GitbackFormTests {
     #expect(await board.contractProblems == [])
   }
 
+  @Test("SWIFT-01 line breaks stay in the text and leave the title that is sent and shown")
+  func lineBreaks() async throws {
+    let short = form(.request)
+    short.title = "Shared \r\n\n album"
+    await short.send()
+    #expect(try post(short).title == "Shared album")
+
+    let bug = form(.bug)
+    bug.title = "Steps:\n1. Open"
+    await bug.send()
+    #expect(try post(bug).title == "Steps: 1. Open")
+
+    let long = form(.bug)
+    long.title = "Steps:\n" + text(300)
+    long.action = .feedback
+    await long.send()
+    #expect(try post(long).title == "Steps: " + text(300))
+
+    let calls = await board.calls
+    #expect(calls.map { $0.fields["title"] } == ["Shared album", nil, "Steps: " + text(193)])
+    #expect(calls[1].fields["text"] == "Steps:\n1. Open")
+    #expect(calls[2].fields["body"] == "Steps:\n" + text(300))
+  }
+
   @Test("SWIFT-01 a text too long for the chosen action cannot be sent until I shorten it")
   func tooLongForTheAction() {
     let form = form(.support)
@@ -180,13 +204,27 @@ struct GitbackFormTests {
     #expect(await board.calls.map(\.file) == [nil])
   }
 
-  @Test("SWIFT-01 a screenshot that fails to load does not block Send")
+  @Test("SWIFT-01 a screenshot that fails to load shows the offline line, keeps the earlier one and does not block Send")
   func screenshotFails() async {
     let form = form(.bug)
     form.title = "Plays twice"
     form.loadScreenshot { nil }
     await form.screenshotLoad?.value
+    #expect(form.errorLine == "Couldn't send. Try again.")
     #expect(form.canSend && !form.showsScreenshot)
+
+    form.loadScreenshot { self.photo }
+    await form.screenshotLoad?.value
+    #expect(form.errorLine == nil && form.screenshot == photo)
+    form.loadScreenshot { nil }
+    await form.screenshotLoad?.value
+    #expect(form.errorLine != nil && form.screenshot == photo)
+
+    form.loadScreenshot { nil }
+    let load = form.screenshotLoad
+    form.action = .support
+    await load?.value
+    #expect(form.errorLine == nil, "Support takes no screenshot")
   }
 
   @Test("SWIFT-02 matches show while I type a request, after one call for the last text")
@@ -316,7 +354,7 @@ struct GitbackFormTests {
     #expect(form.result == nil)
   }
 
-  @Test("SWIFT-03 details and a screenshot from another action stay out of a Support message")
+  @Test("SWIFT-03 details and a screenshot from another action stay out of a Support message and wait for the next bug")
   func supportSendsNoDetails() async {
     let form = form(.bug, screenshot: photo)
     form.title = "It is missing"
@@ -335,7 +373,14 @@ struct GitbackFormTests {
     #expect(await board.calls.map(\.file) == [nil])
     await held.finish(photo)
     await load?.value
-    #expect(form.screenshot == nil, "a late screenshot was attached to the next post")
+    form.title = " "
+    #expect(form.result == .supportSent(email: "sam@example.com"), "the card stays until something is typed")
+    form.action = .bug
+    #expect(form.result == nil && form.title == " ")
+    #expect(form.details == "Only with flash" && form.screenshot == photo)
+    form.title = "Plays twice"
+    await form.send()
+    #expect(form.details.isEmpty && form.screenshot == nil)
   }
 
   @Test("SWIFT-04 a held post says so and has no link")
@@ -350,7 +395,7 @@ struct GitbackFormTests {
   @Test("SWIFT-04 a failed send keeps everything I wrote, and Send works again")
   func failedSendKeepsTheText() async throws {
     let cases: [(status: Int, failure: GitbackFailure, line: String)] = [
-      (400, .refused, "Couldn't post this. Try rewording it."),
+      (400, .invalid, "Couldn't send. Try again."),
       (429, .overLimit, "Couldn't post this right now. Try again later."),
       (401, .wrongKey, "Couldn't send. Try again."),
       (503, .server, "Couldn't send. Try again."),
@@ -423,6 +468,21 @@ struct GitbackFormTests {
     await sending.value
     #expect(!form.isSending && form.canSend)
     #expect(await board.calls.count == 1)
+  }
+
+  @Test("SWIFT-04 a Vote pressed while a request is being sent does nothing")
+  func voteWhileSending() async throws {
+    let (form, match) = try await requestWithMatches()
+    await board.holdAnswers()
+    let sending = Task { await form.send() }
+    await board.untilACallIsHeld()
+    let voting = Task { await form.toggleVote(on: match) }
+    for _ in 0..<100 { await Task.yield() }
+    #expect(form.voted.isEmpty && shown(form) == [match])
+    await board.releaseAnswers()
+    await sending.value
+    await voting.value
+    #expect(await board.calls.map(\.path) == ["/api/v1/feedback/matches", "/api/v1/feedback"])
   }
 
   @Test("SWIFT-05 I leave an email for replies on a sent post and stop the emails")

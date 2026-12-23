@@ -11,7 +11,7 @@ import { SYSTEM_COLORS } from "../Look/theme";
 import { openBugReport, openFeedback, openRequest, openSupport, renderKit } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
-jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
+jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.jpg") }));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn(() => "uuid-from-expo-crypto") }));
 jest.mock("expo-secure-store", () => {
   const values = new Map<string, string>();

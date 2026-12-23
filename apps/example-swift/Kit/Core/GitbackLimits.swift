@@ -51,7 +51,14 @@ struct GitbackDraft: Equatable, Sendable {
     trimmedDetails.isEmpty ? trimmedTitle : trimmedTitle + Self.blankLine + trimmedDetails
   }
 
-  var postTitle: String { GitbackLimits.cut(trimmedTitle, to: GitbackLimits.title) }
+  var titleOnOneLine: String {
+    trimmedTitle.split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+      .joined(separator: " ")
+  }
+
+  var postTitle: String { GitbackLimits.cut(titleOnOneLine, to: GitbackLimits.title) }
   var postBody: String { isTitleTooLong ? whole : trimmedDetails }
 
   func titleLimit(for action: GitbackAction) -> Int {

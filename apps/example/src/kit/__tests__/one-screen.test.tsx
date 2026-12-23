@@ -20,7 +20,7 @@ const TITLE = "Bigger text in the reading list";
 const DETAILS = "I read on the train.";
 const EMAIL = "sam@example.com";
 const OS = `${Platform.OS} ${Platform.Version}`;
-const CAPTURED = { uri: CAPTURED_URI, type: "image/png" };
+const CAPTURED = { uri: CAPTURED_URI, type: "image/jpeg" };
 
 const goTo = (user: Kit["user"], action: GitbackAction) => user.press(screen.getByRole("tab", { name: TAB_LABELS[action] }));
 const typeMessage = (text: string) => fireEvent.changeText(screen.getByLabelText("Message"), text);
@@ -78,7 +78,7 @@ test("SCREEN-02 I send a bug with its screenshot, app version and OS, and the re
   expect(screen.getByText(TITLE)).toBeOnTheScreen();
   expect(screen.getByRole("link", { name: "View post" })).toBeOnTheScreen();
   expect(board.bugs).toEqual([{ text: `${TITLE}\n\n${DETAILS}`, appVersion: "2.4.0", os: OS, screenshot: expect.any(Blob) }]);
-  expect(await board.bugs[0]?.screenshot?.text()).toBe("png bytes");
+  expect(await board.bugs[0]?.screenshot?.text()).toBe("screen bytes");
   expect(board.posts).toEqual([]);
   expect(screen.getByLabelText("Title")).toHaveDisplayValue("");
   expect(screen.getByLabelText("Details")).toHaveDisplayValue("");
@@ -121,6 +121,30 @@ test("SCREEN-02 I send a Support message once it has a valid email, and it leave
   await typeMessage("One more thing");
   expect(screen.queryByRole("header", { name: "Message sent" })).toBeNull();
   expect(screen.getByLabelText("Your email")).toHaveDisplayValue(` ${EMAIL} `);
+});
+
+test("SCREEN-02 after a Support message my details and screenshot stay for the other tabs, and the result card stays until I type or change tab", async () => {
+  const { board, user } = await renderScreen({ capturedScreenshot: CAPTURED });
+  await typeDetails(DETAILS);
+  await goTo(user, "support");
+  await typeEmail(EMAIL);
+  await typeMessage(TITLE);
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Message sent" });
+  expect(screen.getByLabelText("Message")).toHaveDisplayValue("");
+  await typeMessage("  ");
+  expect(screen.getByRole("header", { name: "Message sent" })).toBeOnTheScreen();
+
+  await goTo(user, "bug");
+  expect(screen.queryByRole("header", { name: "Message sent" })).toBeNull();
+  expect(screen.getByLabelText("Details")).toHaveDisplayValue(DETAILS);
+  expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: CAPTURED_URI });
+  await typeTitle("Plays twice");
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(board.bugs).toEqual([{ text: `Plays twice\n\n${DETAILS}`, appVersion: "2.4.0", os: OS, screenshot: expect.any(Blob) }]);
+  expect(screen.getByLabelText("Details")).toHaveDisplayValue("");
+  expect(screen.queryByLabelText("Screenshot")).toBeNull();
 });
 
 test("SCREEN-02 while a post is being sent it cannot be edited, sent again or moved to another tab", async () => {
@@ -200,7 +224,8 @@ test("SCREEN-03 on the result card of a held post I save an email for replies an
 });
 
 test.each(TAB_ORDER)("SCREEN-04 a failed send from the %s tab shows its line, keeps everything, and Send sends it again", async (action) => {
-  const { board, user } = await renderScreen();
+  const { board, user } = await renderScreen({ capturedScreenshot: CAPTURED });
+  await typeDetails(DETAILS);
   await goTo(user, action);
   const operation = ({ bug: "bugs", support: "support", feedback: "feedback", request: "feedback" } as const)[action];
   board.failures.set(operation, ANSWERED_FAILURES["over the limit"]);
@@ -211,6 +236,13 @@ test.each(TAB_ORDER)("SCREEN-04 a failed send from the %s tab shows its line, ke
 
   expect(await screen.findByRole("alert")).toHaveTextContent(FAILURE_LINES["over-limit"]);
   expect(screen.getByLabelText(field)).toHaveDisplayValue(TITLE);
+  if (action === "support") {
+    expect(screen.getByLabelText("Your email")).toHaveDisplayValue(EMAIL);
+    await goTo(user, "bug");
+  }
+  expect(screen.getByLabelText("Details")).toHaveDisplayValue(DETAILS);
+  expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: CAPTURED_URI });
+  await goTo(user, action);
   await press(user, "Send");
   expect(await screen.findByRole("header", { name: action === "support" ? "Message sent" : "Posted" })).toBeOnTheScreen();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -309,6 +341,32 @@ test("SCREEN-08 a long Support message moved to Feedback keeps every word, in th
   await screen.findByRole("header", { name: "Posted" });
   expect(board.posts).toEqual([{ kind: "feedback", title: expect.stringMatching(/^word .*…$/), body: `${long}\n\n${DETAILS}` }]);
   expect(board.posts[0]?.title.length).toBeLessThanOrEqual(MAX_TITLE_LENGTH);
+});
+
+test("SCREEN-08 line breaks written in Support stay in the text sent from another tab, and leave its title", async () => {
+  const { board, user } = await renderScreen();
+  const steps = `Steps:\n1. ${"Open Settings ".repeat(20).trim()}\n2. Close it`;
+  await goTo(user, "support");
+  await typeMessage(steps);
+  await goTo(user, "bug");
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(board.bugs[0]?.text).toBe(steps);
+
+  await goTo(user, "support");
+  await typeMessage(steps);
+  await goTo(user, "feedback");
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(screen.getByText(steps.replaceAll("\n", " "))).toBeOnTheScreen();
+  expect(board.posts).toEqual([{ kind: "feedback", title: expect.stringMatching(/^Steps: 1\. Open Settings .*…$/), body: steps }]);
+});
+
+test("SCREEN-08 the Bug tab takes a first field longer than a title, and the two fields stop at 5,000 together", async () => {
+  await renderScreen();
+  expect(screen.getByLabelText("Title")).toHaveProp("maxLength", MAX_POST_LENGTH);
+  await typeTitle("t".repeat(3000));
+  expect(screen.getByLabelText("Details")).toHaveProp("maxLength", 1998);
 });
 
 test("SCREEN-08 a message too long for a bug or feedback cannot be sent there until I shorten it", async () => {

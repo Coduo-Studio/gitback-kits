@@ -5,9 +5,9 @@ import type { openFeedback } from "./render-kit";
 
 export type Kit = Awaited<ReturnType<typeof openFeedback>>;
 
-export const CAPTURED_URI = "file:///tmp/screen.png";
+export const CAPTURED_URI = "file:///tmp/screen.jpg";
 export const PHOTO_URI = "file:///tmp/photo.jpg";
-const FILES: Record<string, string> = { [CAPTURED_URI]: "png bytes", [PHOTO_URI]: "jpeg bytes" };
+const FILES: Record<string, string> = { [CAPTURED_URI]: "screen bytes", [PHOTO_URI]: "jpeg bytes" };
 
 export function serveScreenshotFiles() {
   globalThis.fetch = jest.fn(async (uri: RequestInfo | URL) => ({ blob: async () => new Blob([FILES[String(uri)] ?? ""]) }) as Response);
@@ -21,12 +21,16 @@ export const pressAndroidBack = () => fireEvent(screen.getByTestId(MODAL_TEST_ID
 export const tapOutside = () => fireEvent.press(screen.getByLabelText("Dismiss", { includeHiddenElements: true }));
 export const modalToClose = () => waitFor(() => expect(screen.queryByTestId(MODAL_TEST_ID)).toBeNull());
 
-export async function choosePhoto(user: Kit["user"]) {
+export async function pickPhotoOfType(user: Kit["user"], mimeType: string) {
   jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce({
     canceled: false,
-    assets: [{ uri: PHOTO_URI, width: 1179, height: 2556, mimeType: "image/jpeg" }],
+    assets: [{ uri: PHOTO_URI, width: 1179, height: 2556, mimeType }],
   });
   await press(user, "Add screenshot");
+}
+
+export async function choosePhoto(user: Kit["user"], mimeType = "image/jpeg") {
+  await pickPhotoOfType(user, mimeType);
   await screen.findByLabelText("Screenshot");
 }
 
