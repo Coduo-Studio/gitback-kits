@@ -18,6 +18,24 @@ private final class HeldPhoto {
 }
 
 @MainActor
+private final class HeldLookup {
+  private var release: CheckedContinuation<Void, Never>?
+
+  func hold() async {
+    await withCheckedContinuation { release = $0 }
+  }
+
+  func untilHeld() async {
+    while release == nil { await Task.yield() }
+  }
+
+  func finish() {
+    release?.resume()
+    release = nil
+  }
+}
+
+@MainActor
 struct GitbackFormTests {
   private let board = FakeBoard()
   private let storage = TestStorage()
@@ -255,6 +273,30 @@ struct GitbackFormTests {
     #expect(form.voted == ["m1"])
     #expect(shown(form) == [votedMatch])
     #expect(self.form(.request).voted == ["m1"])
+  }
+
+  @Test("SWIFT-02 a Vote stays counted when an older lookup answers after it")
+  func lateLookupKeepsTheVote() async throws {
+    let board = board
+    let lookup = HeldLookup()
+    await board.add("m1", "Shared album", webVotes: 14)
+    let client = GitbackClient(
+      key: FakeBoard.key, baseURL: FakeBoard.origin, defaults: storage.defaults, appVersion: "1",
+      transport: { request in
+        let answer = try await board.transport(request)
+        if request.url?.query()?.contains("albums") == true { await lookup.hold() }
+        return answer
+      })
+    let form = GitbackForm(client: client, opensOn: .request, defaults: storage.defaults)
+    form.title = "Shared album"
+    await form.matchLookup?.value
+    form.title = "Shared albums"
+    await lookup.untilHeld()
+    await form.toggleVote(on: try #require(shown(form).first))
+    #expect(shown(form).first?.votes.total == 15)
+    lookup.finish()
+    await form.matchLookup?.value
+    #expect(shown(form).first?.votes.total == 15)
   }
 
   @Test("SWIFT-03 Support needs a message and a valid email, and says where the reply goes")
