@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone browser, above the keyboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#fafafa}a:hover{color:#d4d4d4}
+textarea::placeholder,input::placeholder{color:#a1a1a1;opacity:1}
+button:focus-visible,input[type=email]:focus-visible,a:focus-visible{outline:2px solid #a1a1a1;outline-offset:2px}
+@keyframes tray-in{from{opacity:0;transform:translateY(4px)}}
+.tray{animation:tray-in 150ms ease-out}
+@media (prefers-reduced-motion: reduce){.tray{animation:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 800ms linear infinite}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 410px; box-sizing: border-box; overflow: hidden; background: #0a0a0a; color: #fafafa; font-family: Geist, sans-serif">
+<div role="dialog" aria-label="Feedback &amp; Bugs" style="position: absolute; bottom: 12px; left: 16px; width: 358px">
+<div style="box-sizing: border-box; padding: 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; background: #171717">
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submit}}" style="margin: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">Feedback &amp; Bugs</h1>
+<button type="button" aria-label="Close" onClick="{{restart}}" style="width: 32px; height: 32px; margin-right: -8px; border: 0; border-radius: 8px; background: transparent; color: #a1a1a1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; max-height: 256px; overflow-y: auto">
+<div role="group" aria-label="Type" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="{{on_feature}}" onClick="{{pick_feature}}" style="height: 36px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; background: {{bg_feature}}; color: {{fg_feature}}; font: 500 14px/20px Geist, sans-serif; cursor: pointer">Feature</button>
+<button type="button" aria-pressed="{{on_bug}}" onClick="{{pick_bug}}" style="height: 36px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; background: {{bg_bug}}; color: {{fg_bug}}; font: 500 14px/20px Geist, sans-serif; cursor: pointer">Bug</button>
+<button type="button" aria-pressed="{{on_feedback}}" onClick="{{pick_feedback}}" style="height: 36px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; background: {{bg_feedback}}; color: {{fg_feedback}}; font: 500 14px/20px Geist, sans-serif; cursor: pointer">Feedback</button>
+</div>
+<div onDragOver="{{dragOver}}" onDragLeave="{{dragLeave}}" onDrop="{{drop}}" style="position: relative; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; background: rgba(255,255,255,0.045)">
+<input type="text" aria-label="Title" maxlength="200" placeholder="{{placeholder}}" value="{{title}}" onChange="{{typeTitle}}" onKeyDown="{{titleKey}}" onPaste="{{paste}}" style="display: block; width: 100%; height: 40px; box-sizing: border-box; padding: 12px 40px 4px 12px; border: 0; outline: none; background: transparent; color: #fafafa; font: 500 16px/24px Geist, sans-serif">
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+<div role="status" aria-label="Looking for matches" style="position: absolute; top: 14px; right: 12px; width: 16px; height: 16px; color: #a1a1a1"><svg aria-hidden="true" class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg></div>
+</sc-if>
+<textarea ref="{{detailsRef}}" aria-label="Details, optional" placeholder="Details (optional)" value="{{details}}" onChange="{{typeDetails}}" onPaste="{{paste}}" style="display: block; width: 100%; height: 30px; box-sizing: border-box; padding: 4px 12px 8px; border: 0; outline: none; resize: none; background: transparent; color: #fafafa; font: 400 16px/20px Geist, sans-serif"></textarea>
+<sc-if value="{{hasImage}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; width: 88px; height: 60px; margin: 0 12px 4px">
+<div role="img" aria-label="Attached image" style="width: 88px; height: 60px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: {{thumb}}; background-size: cover; background-position: center; box-sizing: border-box"></div>
+<button type="button" aria-label="Remove image" onClick="{{removeImage}}" style="position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; background: #262626; color: #fafafa; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg></button>
+</div>
+</sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 6px 6px">
+<label style="position: relative; height: 36px; padding: 0 8px; border-radius: 7px; color: #d4d4d4; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>{{imageLabel}}<input type="file" aria-label="Image" accept="image/png,image/jpeg" onChange="{{pickFile}}" style="position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%"></label>
+<sc-if value="{{isBug}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; line-height: 16px; color: #a1a1a1">v1.4.2 · macOS 27.2</span>
+</sc-if>
+</div>
+<sc-if value="{{dragging}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; border: 1.5px dashed #a1a1a1; border-radius: 10px; background: #262626; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; pointer-events: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>Drop image</div>
+</sc-if>
+</div>
+<div style="flex: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: {{openRows}}; visibility: {{rowsVisible}}; margin-top: {{gapFix}}; transition: grid-template-rows 180ms ease-out"><div style="min-height: 0; overflow: hidden">
+<h2 style="margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 500">Someone asked this already</h2>
+<div style="border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; box-sizing: border-box"><ul aria-label="Posts like this" aria-live="polite" style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="3">
+<li style="display: flex; align-items: center; gap: 12px; height: 40px; box-sizing: border-box; padding: 0 6px 0 12px; border-top: {{row.line}}">
+<span title="{{row.title}}" style="flex: 1; min-width: 0; font-size: 14px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{row.title}}</span>
+<button type="button" aria-label="{{row.label}}" aria-pressed="{{row.voted}}" onClick="{{row.vote}}" style="width: 76px; height: 28px; flex: none; padding: 0; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; background: {{row.bg}}; color: {{row.fg}}; font: 500 13px/18px Geist, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer">{{row.word}}</button>
+</li>
+</sc-for>
+</ul></div>
+</div></div>
+<sc-if value="{{failed}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; align-items: center; gap: 8px; color: #ff8080; font-size: 14px; line-height: 20px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Couldn't send. Try again.</span></div>
+</sc-if>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<sc-if value="{{notVoted}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{restart}}" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.045); color: #fafafa">Cancel</button>
+<button type="submit" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 0; background: #e5e5e5; color: #171717; opacity: {{sendOpacity}}">{{sendLabel}}</button>
+</sc-if>
+<sc-if value="{{hasVoted}}" hint-placeholder-val="{{ false }}">
+<button type="submit" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.045); color: #fafafa">Send mine anyway</button>
+<button type="button" onClick="{{restart}}" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 0; background: #e5e5e5; color: #171717">Done</button>
+</sc-if>
+</div>
+</form>
+</sc-if>
+<sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">{{sentTitle}}</h1>
+<sc-if value="{{isHeld}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #a1a1a1">It will be public once the team approves it.</p>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px">
+<span style="font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere">{{title}}</span>
+<sc-if value="{{isPosted}}" hint-placeholder-val="{{ true }}">
+<a href="https://gitback.us" style="height: 36px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.045); color: #fafafa">View post<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></a>
+</sc-if>
+</div>
+<div style="height: 1px; background: rgba(255,255,255,0.1)"></div>
+<sc-if value="{{askEmail}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{save}}" style="margin: 0; display: flex; gap: 8px">
+<input type="email" aria-label="Email for replies" placeholder="Email for replies" value="{{email}}" onChange="{{typeEmail}}" style="height: 40px; flex: 1; min-width: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; background: rgba(255,255,255,0.045); color: #fafafa; font: 400 14px/20px Geist, sans-serif">
+<button type="submit" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.045); color: #fafafa; opacity: {{saveOpacity}}">Save</button>
+</form>
+</sc-if>
+<sc-if value="{{emailSaved}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 40px">
+<div style="min-width: 0"><div style="font-size: 12px; line-height: 16px; color: #a1a1a1">Replies go to</div><div style="font-size: 14px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{email}}</div></div>
+<button type="button" onClick="{{stop}}" style="height: 36px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.045); color: #fafafa">Stop emails</button>
+</div>
+</sc-if>
+<sc-if value="{{badEmail}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; align-items: center; gap: 8px; color: #ff8080; font-size: 14px; line-height: 20px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Check your email address.</span></div>
+</sc-if>
+<div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{finish}}" style="height: 40px; padding: 0 16px; border-radius: 8px; font: 500 14px/20px Geist, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; box-sizing: border-box; flex: none; border: 0; background: #e5e5e5; color: #171717">Done</button></div>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":410}}'>
+const START = {"screen": "write", "kind": "feature", "title": "Export a board to CSV file", "details": "", "email": "", "image": false, "dragging": false, "failed": false, "held": false, "saved": false, "badEmail": false, "seeing": true, "matches": "found", "votes": [false, false, false]};
+const LIMIT = 3;
+const SAMPLE = 'linear-gradient(#404040 0 10px, #262626 10px 100%)';
+const KINDS = {
+  feature: { placeholder: 'What would you like to do?', sent: 'Feature request sent' },
+  bug: { placeholder: 'What went wrong?', sent: 'Bug report sent' },
+  feedback: { placeholder: 'What is on your mind?', sent: 'Feedback sent' },
+};
+const POSTS = [
+  { title: 'Export a board to CSV', count: 14 },
+  { title: 'Download all items as a spreadsheet', count: 6 },
+  { title: 'Share a read-only copy of a board with people who do not have a GitHub account', count: 3 },
+];
+const WORDS = ['export', 'csv', 'spreadsheet', 'download', 'share'];
+const EMAIL = /^\S+@\S+\.\S+$/;
+class Component extends DCLogic {
+  state = { ...START, thumb: SAMPLE };
+  details = null;
+  componentWillUnmount() { clearTimeout(this.timer); }
+  setImage(file) {
+    if (file && file.type.startsWith('image/')) this.setState({ image: true, dragging: false, thumb: 'center / cover url(' + URL.createObjectURL(file) + ')' });
+    else this.setState({ dragging: false });
+  }
+  search(title) {
+    clearTimeout(this.timer);
+    if (title.trim().length < 3) return this.setState({ title, matches: 'none' });
+    this.setState((s) => ({ title, matches: s.matches === 'none' ? 'waiting' : s.matches }));
+    this.timer = setTimeout(() => {
+      this.setState((s) => ({ matches: s.matches === 'waiting' ? 'loading' : s.matches }));
+      const found = WORDS.some((w) => title.toLowerCase().includes(w));
+      this.timer = setTimeout(() => this.setState({ matches: found ? 'found' : 'empty' }), 400);
+    }, 300);
+  }
+  renderVals() {
+    const s = this.state;
+    const ready = s.title.trim() !== '';
+    const valid = EMAIL.test(s.email);
+    const feature = s.screen === 'write' && s.kind === 'feature';
+    const hasVoted = feature && s.matches === 'found' && s.votes.some(Boolean);
+    const found = feature && s.matches === 'found';
+    const restart = () => { clearTimeout(this.timer); this.setState({ screen: 'write', kind: 'feature', title: '', details: '', image: false, dragging: false, failed: false, held: false, saved: false, matches: 'none', votes: [false, false, false], badEmail: false, seeing: true }); };
+    const out = {
+      isWrite: s.screen === 'write', isDone: s.screen === 'done', isHeld: s.held, isPosted: !s.held,
+      hasRows: feature && s.matches === 'found', isLoading: feature && s.matches === 'loading',
+      isBug: s.kind === 'bug', hasImage: s.image, dragging: s.dragging, failed: s.failed, title: s.title, details: s.details, email: s.email, thumb: s.thumb,
+      askEmail: !s.saved, emailSaved: s.saved, saveOpacity: valid ? 1 : 0.5,
+      placeholder: KINDS[s.kind].placeholder, sentTitle: KINDS[s.kind].sent,
+      imageLabel: s.image ? 'Replace image' : 'Add image',
+      hasVoted, notVoted: !hasVoted, badEmail: s.badEmail,
+      sendLabel: s.failed ? 'Try again' : 'Send', sendOpacity: ready ? 1 : 0.5,
+      detailsRef: (el) => { this.details = el; },
+      typeTitle: (e) => this.search(e.target.value),
+      seeRows: () => this.setState({ seeing: true }),
+      hideRows: () => this.setState({ seeing: false }),
+      toggleRows: () => this.setState((t) => ({ seeing: !t.seeing })),
+      found, showsRows: found && s.seeing, seeing: s.seeing, turn: s.seeing ? 'rotate(180deg)' : 'none',
+      openRows: found ? '1fr' : '0fr', gapFix: found ? '0px' : '-14px', rowsVisible: found ? 'visible' : 'hidden', shownRows: found && s.seeing ? '1fr' : '0fr', shownVisible: found && s.seeing ? 'visible' : 'hidden',
+      titleKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (this.details) this.details.focus(); } },
+      typeDetails: (e) => this.setState({ details: e.target.value }),
+      typeEmail: (e) => this.setState({ email: e.target.value, badEmail: false }),
+      finish: () => (s.email && !s.saved && !valid ? this.setState({ badEmail: true }) : restart()),
+      pickFile: (e) => this.setImage(e.target.files[0]),
+      paste: (e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); this.setImage(f); } },
+      dragOver: (e) => { e.preventDefault(); this.setState({ dragging: true }); },
+      dragLeave: () => this.setState({ dragging: false }),
+      drop: (e) => { e.preventDefault(); this.setImage(e.dataTransfer.files[0]); },
+      removeImage: () => this.setState({ image: false }),
+      submit: (e) => { e.preventDefault(); if (ready) { clearTimeout(this.timer); this.setState({ screen: 'done', failed: false }); } },
+      save: (e) => { e.preventDefault(); this.setState(valid ? { saved: true, badEmail: false } : { badEmail: s.email !== '' }); },
+      stop: () => this.setState({ saved: false, email: '' }),
+      restart,
+      rows: POSTS.slice(0, LIMIT).map((p, i) => {
+        const voted = s.votes[i];
+        const n = p.count + (voted ? 1 : 0);
+        return {
+          title: p.title, voted, word: (voted ? 'Voted ' : 'Vote ') + n,
+          label: (voted ? 'Take back Vote on ' : 'Vote on ') + p.title + ', ' + n + ' Votes',
+          line: i === 0 ? '0' : '1px solid rgba(255,255,255,0.1)',
+          bg: voted ? '#e5e5e5' : 'rgba(255,255,255,0.045)', fg: voted ? '#171717' : '#fafafa',
+          vote: () => this.setState((t) => ({ votes: t.votes.map((v, k) => (k === i ? !v : v)) })),
+        };
+      }),
+    };
+    for (const id of Object.keys(KINDS)) {
+      const on = s.kind === id;
+      out['on_' + id] = on;
+      out['bg_' + id] = on ? '#e5e5e5' : 'transparent';
+      out['fg_' + id] = on ? '#171717' : '#fafafa';
+      out['pick_' + id] = () => this.setState({ kind: id });
+    }
+    return out;
+  }
+}
+</script>
+</body>
+</html>
