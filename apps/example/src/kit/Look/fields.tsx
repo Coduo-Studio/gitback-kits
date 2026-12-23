@@ -38,7 +38,7 @@ export function TitleField({ onSubmit, ...field }: FieldProps & { onSubmit: () =
   );
 }
 
-export function ComposerField({ isMessage, onSubmit, ...field }: FieldProps & { isMessage: boolean; onSubmit: () => void }) {
+export function ComposerField({ isMessage, onSubmit, ...field }: FieldProps & { isMessage: boolean; autoFocus: boolean; onSubmit: () => void }) {
   const { style, ...look } = useInputLook(field.editable);
   return (
     <TextInput
@@ -46,7 +46,6 @@ export function ComposerField({ isMessage, onSubmit, ...field }: FieldProps & { 
       {...field}
       accessibilityLabel={isMessage ? "Message" : "Title"}
       multiline
-      autoFocus
       returnKeyType={isMessage ? "default" : "next"}
       submitBehavior={isMessage ? "newline" : "submit"}
       onSubmitEditing={isMessage ? undefined : onSubmit}

@@ -1,5 +1,6 @@
 import { MAX_POST_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { ImageManipulator } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Keyboard, Linking, Platform, TextInput } from "react-native";
 import { FAILURE_LINES } from "../posts";
@@ -9,13 +10,14 @@ import { openFeedback } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));
+jest.mock("expo-image-manipulator", () => ({ ...jest.requireActual("expo-image-manipulator"), ImageManipulator: { manipulate: jest.fn() } }));
 jest.mock("expo-image-picker", () => ({ ...jest.requireActual("expo-image-picker"), launchImageLibraryAsync: jest.fn() }));
 
 const TITLE = "Bigger text in the reading list";
 const LONGER_THAN_CLOSING_MS = 400;
 const DETAILS = "I read on the train every morning.";
 
-beforeEach(serveScreenshotFiles);
+beforeEach(() => void serveScreenshotFiles());
 afterEach(() => jest.restoreAllMocks());
 
 test("POST-01 I send feedback with a title and details and see it posted", async () => {
@@ -175,29 +177,36 @@ test("KIT-02 I choose a photo and it is sent with my feedback", async () => {
   expect(await sent?.text()).toBe("jpeg bytes");
 });
 
-test.each(["image/heic", "image/webp", "image/gif"])("KIT-02 on iOS a photo that stays %s is refused at once, and my feedback can still be sent", async (type) => {
+test("KIT-02 an iPhone photo of 24 megapixels is sent as a JPEG that fits the longest screenshot, compressed once", async () => {
+  const { saveAsync } = serveScreenshotFiles();
+  const { user } = await openFeedback();
+  await choosePhoto(user);
+
+  expect(launchImageLibraryAsync).toHaveBeenCalledWith(expect.not.objectContaining({ quality: expect.anything() }));
+  expect(ImageManipulator.manipulate).toHaveBeenCalledWith(expect.any(String), { maxWidth: 2868, maxHeight: 2868 });
+  expect(saveAsync).toHaveBeenCalledWith({ compress: 0.8, format: "jpeg" });
+});
+
+test.each(["image/heic", "image/webp", "image/png"])("KIT-02 a photo that was %s is sent as JPEG", async (original) => {
   const { board, user } = await openFeedback();
-  await pickPhotoOfType(user, type);
+  await typeTitle(TITLE);
+  await choosePhoto(user, original);
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(board.posts[0]?.screenshot?.type).toBe("image/jpeg");
+});
+
+test("KIT-02 a photo that cannot be shrunk shows the offline line, and my feedback can still be sent", async () => {
+  const { saveAsync } = serveScreenshotFiles();
+  saveAsync.mockRejectedValueOnce(new Error("Could not load the image"));
+  const { board, user } = await openFeedback();
+  await pickPhotoOfType(user, "image/jpeg");
   expect(await screen.findByRole("alert")).toHaveTextContent(FAILURE_LINES.offline);
   expect(screen.queryByLabelText("Screenshot")).toBeNull();
   await typeTitle(TITLE);
   await press(user, "Send");
   await screen.findByRole("header", { name: "Posted" });
   expect(board.posts).toEqual([{ kind: "feedback", title: TITLE }]);
-});
-
-test.each([
-  ["image/heic", "image/jpeg"],
-  ["image/webp", "image/jpeg"],
-  ["image/png", "image/png"],
-])("KIT-02 on Android, where the picker writes a new file, a photo that was %s is sent as %s", async (original, sentAs) => {
-  jest.replaceProperty(Platform, "OS", "android");
-  const { board, user } = await openFeedback();
-  await typeTitle(TITLE);
-  await choosePhoto(user, original);
-  await press(user, "Send");
-  await screen.findByRole("header", { name: "Posted" });
-  expect(board.posts[0]?.screenshot?.type).toBe(sentAs);
 });
 
 test("KIT-02 I remove a chosen photo and my feedback is sent without it", async () => {
