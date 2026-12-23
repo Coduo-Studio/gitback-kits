@@ -6,14 +6,14 @@ import { useTheme } from "./theme";
 export const PRIMARY_BUTTON_TEST_ID = "gitback-primary-button";
 export const TINT = { quiet: 0.06, strong: 0.1 } as const;
 
-const BUSY_OPACITY = 0.5;
+export const BUSY_OPACITY = 0.5;
 const OFF_OPACITY = 0.35;
 const PRESSED_SCALE = 0.97;
 const CLOSE_SIZE = 30;
-const TAP_AREA = 44;
+export const TAP_AREA = 44;
 const QUIET_HEIGHT = 36;
 
-const pressedScale = (pressed: boolean) => ({ transform: [{ scale: pressed ? PRESSED_SCALE : 1 }] });
+export const pressedScale = (pressed: boolean) => ({ transform: [{ scale: pressed ? PRESSED_SCALE : 1 }] });
 
 export function Tint({ opacity, radius = 0 }: { opacity: number; radius?: number }) {
   const { colors } = useTheme();

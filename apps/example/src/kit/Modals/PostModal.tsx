@@ -1,14 +1,16 @@
 import { MAX_TITLE_LENGTH, type GitbackClient } from "@gitback/core";
 import { useRef, useState } from "react";
-import { Keyboard } from "react-native";
-import { CancelPill, ErrorLine, PrimaryPill } from "../Look/controls";
 import { DetailsField, TitleField, type FieldHandle } from "../Look/fields";
+import { MatchRows } from "../Look/MatchRows";
 import { useModalMotion } from "../Look/motion";
 import { ScreenshotSlot } from "../Look/ScreenshotSlot";
-import { Footer, Shell, Well } from "../Look/Shell";
-import { FAILURE_LINES, type Answer, type Draft, type Failure, type SavedPost } from "../posts";
+import { Shell, Well } from "../Look/Shell";
+import { useMatches } from "../matches";
+import type { Answer, Draft } from "../posts";
 import { chooseScreenshot, type Screenshot } from "../screenshot";
+import { useSending } from "../sending";
 import { ResultStep } from "./ResultStep";
+import { WriteFooter } from "./WriteFooter";
 
 type PostModalProps = {
   client: GitbackClient;
@@ -16,27 +18,27 @@ type PostModalProps = {
   question: string;
   maxDetailsLength: number;
   capturedScreenshot?: Screenshot | null;
+  showsMatches?: boolean;
   send: (client: GitbackClient, draft: Draft) => Promise<Answer>;
   onClose: () => void;
 };
 
-export function PostModal({ client, title, question, maxDetailsLength, capturedScreenshot = null, send, onClose }: PostModalProps) {
+export function PostModal({ client, title, question, maxDetailsLength, capturedScreenshot = null, showsMatches = false, send, onClose }: PostModalProps) {
   const motion = useModalMotion(onClose);
   const detailsField = useRef<FieldHandle>(null);
   const [draft, setDraft] = useState<Draft>({ title: "", details: "", screenshot: capturedScreenshot });
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const [saved, setSaved] = useState<SavedPost | null>(null);
+  const { sending, failure, sent, submit, showFailure, clearFailure } = useSending(motion, () => send(client, draft));
+  const { matches, voted, lookUp, stopLookingUp, toggleVote } = useMatches(client, motion.animateNextChange);
 
   const edit = (change: Partial<Draft>) => {
-    if (failure || "screenshot" in change) motion.animateNextChange();
-    setFailure(null);
+    if ("screenshot" in change) motion.animateNextChange();
+    clearFailure();
     setDraft((current) => ({ ...current, ...change }));
   };
 
-  const showFailure = (next: Failure) => {
-    motion.animateNextChange();
-    setFailure(next);
+  const editTitle = (text: string) => {
+    edit({ title: text });
+    if (showsMatches) lookUp(text);
   };
 
   const addScreenshot = async () => {
@@ -48,28 +50,22 @@ export function PostModal({ client, title, question, maxDetailsLength, capturedS
     }
   };
 
-  const submit = async () => {
-    Keyboard.dismiss();
-    motion.animateNextChange();
-    setFailure(null);
-    setSending(true);
-    const answer = await send(client, draft);
-    setSending(false);
-    if (answer.kind === "failed") return showFailure(answer.failure);
-    motion.animateNextChange();
-    setSaved(answer);
+  const sendDraft = () => {
+    stopLookingUp();
+    void submit();
   };
 
   return (
     <Shell motion={motion} locked={sending}>
-      {saved ? (
-        <ResultStep client={client} post={saved} animateNextChange={motion.animateNextChange} onDone={motion.close} />
+      {sent ? (
+        <ResultStep client={client} post={sent} animateNextChange={motion.animateNextChange} onDone={motion.close} />
       ) : (
         <>
+          <MatchRows matches={matches} voted={voted} disabled={sending} onToggleVote={(match) => void toggleVote(match)} />
           <Well title={title} busy={sending} onClose={motion.close}>
             <TitleField
               value={draft.title}
-              onChangeText={(text) => edit({ title: text })}
+              onChangeText={editTitle}
               placeholder={question}
               maxLength={MAX_TITLE_LENGTH}
               editable={!sending}
@@ -90,11 +86,14 @@ export function PostModal({ client, title, question, maxDetailsLength, capturedS
               onRemove={() => edit({ screenshot: null })}
             />
           </Well>
-          {failure ? <ErrorLine>{FAILURE_LINES[failure]}</ErrorLine> : null}
-          <Footer>
-            <CancelPill label="Cancel" disabled={sending} onPress={motion.close} />
-            <PrimaryPill label="Send" busyLabel={sending ? "Sending" : undefined} disabled={draft.title.trim().length === 0} onPress={() => void submit()} />
-          </Footer>
+          <WriteFooter
+            failure={failure}
+            sending={sending}
+            canSend={draft.title.trim().length > 0}
+            closeLabel={voted.size > 0 ? "Done" : "Cancel"}
+            onClose={motion.close}
+            onSend={sendDraft}
+          />
         </>
       )}
     </Shell>

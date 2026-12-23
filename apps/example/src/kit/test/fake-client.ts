@@ -1,4 +1,4 @@
-import type { BugInput, FeedbackInput, FeedbackMatch as Match, GitbackClient, GitbackResult, OperationId, PostStatus as Status } from "@gitback/core";
+import type { BugInput, FeedbackInput, FeedbackMatch as Match, GitbackClient, GitbackResult, OperationId, PostStatus as Status, SupportInput } from "@gitback/core";
 
 type Failure = { kind: string; status: number | null; message: string };
 
@@ -14,9 +14,10 @@ export function createFakeClient() {
   const board = {
     published: true,
     items: [] as (Omit<Match, "kind"> & Partial<Pick<Match, "kind">>)[],
-    voters: new Map<string, number>(),
+    voted: new Set<string>(),
     posts: [] as FeedbackInput[],
     bugs: [] as BugInput[],
+    supportMessages: [] as SupportInput[],
     emails: new Map<string, string>(),
     searches: [] as string[],
     nextStatus: "written" as Status,
@@ -31,14 +32,16 @@ export function createFakeClient() {
   };
   const unpublished = { ok: false, error: { kind: "unpublished", status: 403, message: "Board is not published" } } as const;
 
-  const vote = (operationId: "votes-post" | "votes-delete", delta: 1 | -1) => async ({ subjectId }: { subjectId: string }) => {
+  const vote = (operationId: "votes-post" | "votes-delete", voted: boolean) => async ({ subjectId }: { subjectId: string }) => {
     const failure = failed(operationId);
     if (failure) return failure;
     if (!board.published) return unpublished;
     const item = board.items.find((candidate) => candidate.id === subjectId);
     if (!item) return { ok: false, error: { kind: "no-item", status: 404, message: "No such item" } } as const;
-    item.votes = { ...item.votes, app: item.votes.app + delta };
-    return { ok: true, data: { subjectId, voted: delta === 1, votes: item.votes } } as const;
+    if (board.voted.has(subjectId) !== voted) item.votes = { ...item.votes, app: item.votes.app + (voted ? 1 : -1) };
+    if (voted) board.voted.add(subjectId);
+    else board.voted.delete(subjectId);
+    return { ok: true, data: { subjectId, voted, votes: item.votes } } as const;
   };
 
   const client: GitbackClient = {
@@ -71,10 +74,15 @@ export function createFakeClient() {
       board.emails.delete(postId);
       return { ok: true, data: { id: postId, email: false } };
     },
-    support: async () => ({ ok: true, data: { status: "sent", mailed: true } }),
+    support: async (input) => {
+      const failure = failed("support");
+      if (failure) return failure;
+      board.supportMessages.push(input);
+      return { ok: true, data: { status: "sent", mailed: true } };
+    },
     roadmap: async () => ({ ok: true, data: { items: [] } }),
-    "votes-post": vote("votes-post", 1),
-    "votes-delete": vote("votes-delete", -1),
+    "votes-post": vote("votes-post", true),
+    "votes-delete": vote("votes-delete", false),
     bugs: async (input) => {
       const failure = failed("bugs");
       if (failure) return failure;

@@ -1,7 +1,7 @@
 import { act, screen } from "@testing-library/react-native";
 import { DeviceEventEmitter, Dimensions, StyleSheet } from "react-native";
 import { STAGE_TEST_ID } from "../Look/Shell";
-import { openBugReport, openFeedback } from "../test/render-kit";
+import { openBugReport, openFeedback, openRequest, openSupport } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));
@@ -19,6 +19,8 @@ const stage = () => StyleSheet.flatten(screen.getByTestId(STAGE_TEST_ID).props.s
 test.each([
   ["Send feedback", openFeedback],
   ["Report a bug", openBugReport],
+  ["Request a feature", openRequest],
+  ["Contact support", openSupport],
 ])("the %s modal sits 16 above the keyboard and never higher than 56 from the top", async (_modal, open) => {
   await open();
   await moveKeyboard("keyboardWillShow", KEYBOARD_TOP);

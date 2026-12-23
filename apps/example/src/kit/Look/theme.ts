@@ -45,7 +45,9 @@ export function useTheme(): ResolvedTheme {
 }
 
 export const SHELL_PADDING = 8;
+const MAX_ROW_RADIUS = 24;
 
 export const wellRadius = (theme: ResolvedTheme) => theme.radius + SHELL_PADDING;
 export const shellRadius = (theme: ResolvedTheme) => wellRadius(theme) + SHELL_PADDING;
+export const rowRadius = (theme: ResolvedTheme) => Math.min(wellRadius(theme), MAX_ROW_RADIUS);
 export const innerRadius = (theme: ResolvedTheme) => Math.max(theme.radius - 8, 6);

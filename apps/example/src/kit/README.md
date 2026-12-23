@@ -1,6 +1,6 @@
 # Gitback kit for Expo
 
-Send feedback and Report a bug, as source you copy into your app and change. Built for Expo SDK 58.
+Send feedback, Report a bug, Request a feature and Contact support, as source you copy into your app and change. Built for Expo SDK 58.
 
 ## Copy two folders
 
@@ -67,14 +67,28 @@ export default function App() {
 ## Open a modal
 
 ```tsx
-const { openFeedback, openBugReport, identify } = useGitback();
+const { openFeedback, openBugReport, openFeatureRequest, openSupport, identify } = useGitback();
 ```
 
 - `openFeedback()` opens Send feedback.
 - `openBugReport()` captures the screen, then opens Report a bug with the screenshot attached. The End User can remove it.
-- `identify(userId)` sends your own user id with each later post.
+- `openFeatureRequest()` opens Request a feature. While the End User types a title, posts that already ask for it show above it with a Vote button. On an unpublished Board none show, and the request is still sent.
+- `openSupport()` opens Contact support, which needs a message and an email for the reply.
+- `identify(userId)` sends your own user id with each later post, Vote and Support message.
 
-`FeedbackButton` and `BugReportButton` are ready-made buttons for the first two.
+`FeedbackButton`, `BugReportButton`, `FeatureRequestButton` and `SupportButton` are ready-made buttons for the four.
+
+## Pick the actions
+
+All four show unless you pass `actions`:
+
+```tsx
+<GitbackProvider publishableKey={key} actions={["feedback", "bug", "request"]}>
+```
+
+An action you leave out never opens, and its ready-made button draws nothing. Leaving out `bug` also turns shake to report off.
+
+To draw your own Settings rows, go through `actions` from `useGitback()` and take each label from `ACTION_TITLES`. They come in one fixed order: feedback, bug, request, support.
 
 ## Shake to report
 
@@ -102,8 +116,11 @@ A colour you leave out follows the phone's light or dark mode.
 
 | Path | What |
 |---|---|
-| `Look` | Theme, shell, fields, buttons, glyphs and motion |
-| `Modals` | Send feedback, Report a bug and the step after sending |
+| `Look` | Theme, shell, fields, buttons, match rows, glyphs and motion |
+| `Modals` | The four modals and the step after sending |
+| `actions.ts` | The four actions and their titles |
+| `matches.ts` | The search for matching posts, and Votes |
+| `sending.ts` | Sending, sent and failed, shared by the modals |
 | `posts.ts` | What is sent, and which of the three error lines an answer shows |
 | `screenshot.ts` | Screen capture and the photo picker |
 | `shake.ts` | Shake to report |
