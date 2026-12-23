@@ -26,7 +26,7 @@ export const plugin = {
 
 export const lessons = [
   { files: ["**/*.{js,mjs,jsx,ts,tsx}"], plugins: { lessons: plugin } },
-  { files: ["packages/expo/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"], rules: { "lessons/kit-uses-core-named-types": "error" } },
+  { files: ["apps/**/*.{ts,tsx}"], rules: { "lessons/kit-uses-core-named-types": "error" } },
   { files: ["apps/example-web/src/**/*-dialog.test.tsx"], rules: { "lessons/web-journey-test-asserts-client-call": "error" } },
   { files: ["apps/example-web/src/**/*.test.{ts,tsx}"], rules: { "lessons/web-test-acts-through-user-event": "error" } },
   { files: ["apps/example-web/src/kit/**/*.tsx"], rules: { "lessons/kit-dialog-steps-draw-their-own-close": "error" } },

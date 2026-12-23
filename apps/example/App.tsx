@@ -1,9 +1,9 @@
-import { GitbackProvider } from "@gitback/expo";
-import { useShakeToReport } from "@gitback/expo/shake";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SettingsScreen, usePalette } from "./SettingsScreen";
+import { GitbackProvider } from "./src/kit";
+import { useShakeToReport } from "./src/kit/shake";
 
 const GITBACK_KEY = process.env.EXPO_PUBLIC_GITBACK_KEY;
 const GITBACK_BASE_URL = process.env.EXPO_PUBLIC_GITBACK_BASE_URL;

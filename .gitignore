@@ -11,3 +11,6 @@ android/
 .DS_Store
 coverage/
 .claude/settings.local.json
+.build/
+.swiftpm/
+*.xcodeproj/

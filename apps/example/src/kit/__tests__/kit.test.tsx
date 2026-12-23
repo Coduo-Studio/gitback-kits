@@ -9,7 +9,7 @@ import { FAILURE_LINES, failureOf } from "../failures";
 import { FEEDBACK_TITLE } from "../FeedbackSheet";
 import { SYSTEM_COLORS } from "../theme";
 import { PRIMARY_BUTTON_TEST_ID } from "../ui";
-import { openBugReport, openFeedback } from "../../test/render-kit";
+import { openBugReport, openFeedback } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));

@@ -4,7 +4,7 @@ import { Accelerometer, type AccelerometerMeasurement } from "expo-sensors";
 import { Text } from "react-native";
 import { GitbackProvider } from "..";
 import { useShakeToReport } from "../shake";
-import { createFakeClient } from "../../test/fake-client";
+import { createFakeClient } from "../test/fake-client";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));

@@ -1,0 +1,28 @@
+name: results-proof
+on:
+  push:
+    branches: ["depot-proof/**"]
+concurrency:
+  group: results-proof
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  proof:
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail after writing a log and a dummy PNG
+        id: build
+        continue-on-error: true
+        run: |
+          mkdir -p results/snapshots
+          cp apps/example/assets/favicon.png results/snapshots/dummy.png
+          { uname -a; echo "This step fails on purpose"; } | tee build.log
+          exit 1
+      - name: Push the end of the log and the PNG to depot-results
+        if: ${{ !cancelled() }}
+        run: |
+          tail -n 400 build.log > results/log.txt
+          .depot/push-results.sh results

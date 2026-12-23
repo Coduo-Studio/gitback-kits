@@ -3,8 +3,8 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { FAILURE_LINES } from "../failures";
 import { ASKED_ALREADY_TITLE } from "../FeedbackSheet";
-import { itemLink } from "../../test/fake-client";
-import { openFeedback } from "../../test/render-kit";
+import { itemLink } from "../test/fake-client";
+import { openFeedback } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));

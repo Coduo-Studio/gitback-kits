@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { DeviceEventEmitter, Dimensions, StyleSheet } from "react-native";
 import { DIALOG_TEST_ID } from "../ui";
-import { openBugReport, openFeedback } from "../../test/render-kit";
+import { openBugReport, openFeedback } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn(async () => "file:///tmp/screen.png") }));

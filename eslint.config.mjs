@@ -16,16 +16,16 @@ export default tseslint.config(
     rules: { complexity: ["warn", { max: 20 }] },
   },
   {
-    files: ["packages/expo/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"],
+    files: ["apps/**/*.{ts,tsx}"],
     ...react.configs.flat.recommended,
     settings: { react: { version: "19.3" } },
   },
   {
-    files: ["packages/expo/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"],
+    files: ["apps/**/*.{ts,tsx}"],
     ...react.configs.flat["jsx-runtime"],
   },
   {
-    files: ["packages/expo/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"],
+    files: ["apps/**/*.{ts,tsx}"],
     ...reactYouMightNotNeedAnEffect.configs.recommended,
   },
   comments.recommended,

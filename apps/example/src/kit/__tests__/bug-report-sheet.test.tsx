@@ -3,8 +3,8 @@ import { Linking, Platform } from "react-native";
 import { captureScreen } from "react-native-view-shot";
 import { BUG_SENT_TITLE } from "../BugReportSheet";
 import { FAILURE_LINES } from "../failures";
-import { itemLink } from "../../test/fake-client";
-import { openBugReport } from "../../test/render-kit";
+import { itemLink } from "../test/fake-client";
+import { openBugReport } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));

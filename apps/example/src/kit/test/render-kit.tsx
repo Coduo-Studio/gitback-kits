@@ -1,7 +1,7 @@
 import { createGitbackClient } from "@gitback/core";
 import { render, screen, userEvent } from "@testing-library/react-native";
 import { View } from "react-native";
-import { BugReportButton, FeedbackButton, GitbackProvider, type GitbackTheme } from "../src";
+import { BugReportButton, FeedbackButton, GitbackProvider, type GitbackTheme } from "..";
 import { createFakeClient } from "./fake-client";
 
 export async function renderKit({ theme }: { theme?: GitbackTheme } = {}) {
