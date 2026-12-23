@@ -1,7 +1,7 @@
 name: swift-screens
 on:
   pull_request:
-    paths: [apps/example-swift/**, Package.swift, .github/workflows/swift-screens.yml]
+    paths: [apps/example-swift/**, Package.swift, packages/core/spec/openapi.json, .github/workflows/swift-screens.yml]
 permissions: { contents: read }
 concurrency:
   group: swift-screens-${{ github.ref }}
