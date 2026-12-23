@@ -42,6 +42,7 @@ final class GitbackForm {
   private var typedReplyEmail = ""
   @ObservationIgnored private var hasAnsweredLookup = false
   @ObservationIgnored private var pendingVotes: Set<String> = []
+  @ObservationIgnored private var votedSinceLookup: Set<String> = []
   @ObservationIgnored private let client: GitbackClient
   @ObservationIgnored private let defaults: UserDefaults
   private let votedBeforeOpening: Set<String>
@@ -164,6 +165,7 @@ final class GitbackForm {
   func toggleVote(on match: GitbackMatch) async {
     guard pendingVotes.insert(match.id).inserted else { return }
     defer { pendingVotes.remove(match.id) }
+    votedSinceLookup.insert(match.id)
     let wasVoted = voted.contains(match.id)
     var expected = match.votes
     expected.app = max(0, expected.app + (wasVoted ? -1 : 1))
@@ -261,10 +263,19 @@ final class GitbackForm {
     matchLookup = Task {
       try? await Task.sleep(for: Self.matchDelay)
       guard !Task.isCancelled else { return }
+      votedSinceLookup = pendingVotes
       let found = (try? await client.matches(for: text)) ?? []
       guard !Task.isCancelled else { return }
       hasAnsweredLookup = true
-      matches = found.isEmpty ? .none : .loaded(Array(found.prefix(GitbackLimits.shownMatches)))
+      matches = found.isEmpty ? .none : .loaded(withShownVotes(Array(found.prefix(GitbackLimits.shownMatches))))
+    }
+  }
+
+  private func withShownVotes(_ found: [GitbackMatch]) -> [GitbackMatch] {
+    guard case .loaded(let shown) = matches else { return found }
+    return found.map { match in
+      guard votedSinceLookup.contains(match.id) else { return match }
+      return shown.first { $0.id == match.id } ?? match
     }
   }
 
