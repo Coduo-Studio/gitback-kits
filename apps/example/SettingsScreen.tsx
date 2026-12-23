@@ -1,6 +1,6 @@
-import { useGitback } from "./src/kit";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, Text, View, useColorScheme } from "react-native";
+import { useGitback } from "./src/kit";
 
 type SettingsScreenProps = {
   onBack: () => void;
