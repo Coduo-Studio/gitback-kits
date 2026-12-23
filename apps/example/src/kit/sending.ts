@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Keyboard } from "react-native";
-import type { ModalMotion } from "./Look/motion";
+import type { ContentMotion } from "./Look/motion";
 import type { FailedSend, Failure } from "./posts";
 
 const hasFailed = (answer: object): answer is FailedSend => "failure" in answer;
 
-export function useSending<Sent extends object>(motion: ModalMotion, send: () => Promise<Sent | FailedSend>) {
+export function useSending<Sent extends object>(motion: ContentMotion, send: () => Promise<Sent | FailedSend>, onSent?: () => void) {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
@@ -21,6 +21,12 @@ export function useSending<Sent extends object>(motion: ModalMotion, send: () =>
     setFailure(null);
   };
 
+  const clearSent = () => {
+    if (!sent) return;
+    motion.animateNextChange();
+    setSent(null);
+  };
+
   const submit = async () => {
     Keyboard.dismiss();
     motion.animateNextChange();
@@ -31,7 +37,8 @@ export function useSending<Sent extends object>(motion: ModalMotion, send: () =>
     if (hasFailed(answer)) return showFailure(answer.failure);
     motion.animateNextChange();
     setSent(() => answer);
+    onSent?.();
   };
 
-  return { sending, failure, sent, submit, showFailure, clearFailure };
+  return { sending, failure, sent, submit, showFailure, clearFailure, clearSent };
 }

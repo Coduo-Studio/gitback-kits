@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 import { ACTION_TITLES, type GitbackAction } from "./actions";
-import { useGitback } from "./GitbackProvider";
+import { useGitback } from "./context";
 import { useTheme } from "./Look/theme";
 
 type ButtonProps = { label?: string; style?: StyleProp<ViewStyle> };

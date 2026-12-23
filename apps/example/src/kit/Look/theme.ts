@@ -9,7 +9,7 @@ export type GitbackTheme = {
   radius?: number;
 };
 
-export type ResolvedTheme = { colors: GitbackColors; fontFamily: string | undefined; radius: number; inset: string };
+export type ResolvedTheme = { colors: GitbackColors; fontFamily: string | undefined; radius: number; inset: string; isDark: boolean };
 
 export const SYSTEM_COLORS = {
   light: { background: "#ffffff", text: "#111827", accent: "#2563eb", muted: "#6b7280" },
@@ -26,6 +26,7 @@ export function resolveTheme(theme: GitbackTheme | undefined, scheme: "light" | 
     fontFamily: theme?.fontFamily,
     radius: theme?.radius ?? DEFAULT_RADIUS,
     inset: INSET[scheme],
+    isDark: scheme === "dark",
   };
 }
 

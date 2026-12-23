@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { Accelerometer } from "expo-sensors";
 import type { ComponentType } from "react";
 import { SettingsScreen } from "../SettingsScreen";
@@ -40,6 +40,33 @@ test("SHAKE-01 the switch in Settings turns shake to report on, and a shake then
   expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: "file:///tmp/settings.png" });
 });
 
+test("SCREEN-09 the Feedback & Support row in Settings opens the one screen on Bug, and Back returns to Settings", async () => {
+  const user = await openSettings();
+  await user.press(screen.getByRole("button", { name: "Feedback & Support" }));
+  expect(screen.getByRole("header", { name: "Feedback & Support" })).toBeOnTheScreen();
+  expect(screen.getByRole("tab", { name: "Bug" })).toBeSelected();
+  expect(screen.queryByLabelText("Screenshot")).toBeNull();
+
+  await user.press(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByRole("header", { name: "Settings" })).toBeOnTheScreen();
+});
+
+test("SCREEN-09 a shake opens the one screen on Bug with the captured screenshot, and a later shake there keeps what I typed", async () => {
+  await openSettings();
+  const shakeSwitch = screen.getByRole("switch", { name: "Shake to report a bug on one screen" });
+  await act(async () => shakeSwitch.props.onChange({ nativeEvent: { value: true } }));
+  expect(screen.getByRole("switch", { name: "Shake to report a bug" })).toHaveProp("value", false);
+  const shake = jest.mocked(Accelerometer.addListener).mock.lastCall?.[0];
+  await act(async () => shake?.({ x: 2.4, y: 1.6, z: -1, timestamp: 10 }));
+
+  expect(await screen.findByRole("tab", { name: "Bug" })).toBeSelected();
+  expect(screen.getByLabelText("Screenshot")).toHaveProp("source", { uri: "file:///tmp/settings.png" });
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Settings opens twice");
+  expect(Accelerometer.addListener).toHaveBeenCalledTimes(1);
+  await act(async () => shake?.({ x: 2.4, y: 1.6, z: -1, timestamp: 20 }));
+  expect(screen.getByLabelText("Title")).toHaveDisplayValue("Settings opens twice");
+});
+
 test.each(["Send feedback", "Report a bug", "Request a feature", "Contact support"])("the %s row in Settings opens its modal", async (row) => {
   const user = await openSettings();
   await user.press(screen.getByRole("button", { name: row }));
@@ -50,10 +77,10 @@ test.each(["Send feedback", "Report a bug", "Request a feature", "Contact suppor
 test.each(GITBACK_ACTIONS)("KIT-06 %s left out of my config has no row in Settings, and the others keep theirs", async (left) => {
   await render(
     <GitbackProvider publishableKey="pk_test" actions={GITBACK_ACTIONS.filter((action) => action !== left)}>
-      <SettingsScreen onBack={jest.fn()} shakeToReport={false} onShakeToReportChange={jest.fn()} />
+      <SettingsScreen onBack={jest.fn()} onOpenOneScreen={jest.fn()} shakeOpens={null} onShakeOpensChange={jest.fn()} />
     </GitbackProvider>,
   );
 
   for (const action of GITBACK_ACTIONS) expect(screen.queryAllByRole("button", { name: ACTION_TITLES[action] })).toHaveLength(action === left ? 0 : 1);
-  expect(screen.queryAllByRole("switch", { name: "Shake to report a bug" })).toHaveLength(left === "bug" ? 0 : 1);
+  expect(screen.queryAllByRole("switch")).toHaveLength(left === "bug" ? 0 : 2);
 });

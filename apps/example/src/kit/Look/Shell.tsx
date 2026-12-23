@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Animated, Keyboard, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type KeyboardEvent } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Animated, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CloseButton, Tint, TINT } from "./controls";
+import { useKeyboardTop } from "./keyboard";
 import type { ModalMotion } from "./motion";
 import { SHELL_PADDING, shellRadius, useTheme, wellRadius } from "./theme";
 
@@ -11,33 +12,6 @@ const TOP_CLEARANCE = 56;
 const KEYBOARD_GAP = 16;
 const SCRIM = "rgba(0, 0, 0, 0.4)";
 const SHADOW = "0px 12px 24px rgba(0, 0, 0, 0.25)";
-const DEFAULT_KEYBOARD_MS = 250;
-
-function useKeyboardTop(animate: boolean): number | null {
-  const { height: windowHeight } = useWindowDimensions();
-  const [keyboard, setKeyboard] = useState<KeyboardEvent["endCoordinates"] | null>(null);
-
-  useEffect(() => {
-    const phase = Platform.OS === "ios" ? "Will" : "Did";
-    const moveTo = (next: KeyboardEvent["endCoordinates"] | null, { duration, easing }: KeyboardEvent) => {
-      if (animate) {
-        const type = Platform.OS === "ios" ? (easing ?? "keyboard") : "easeInEaseOut";
-        LayoutAnimation.configureNext({ duration: duration || DEFAULT_KEYBOARD_MS, update: { type } });
-      }
-      setKeyboard(next);
-    };
-    const show = Keyboard.addListener(`keyboard${phase}Show`, (event) => moveTo(event.endCoordinates, event));
-    const hide = Keyboard.addListener(`keyboard${phase}Hide`, (event) => moveTo(null, event));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [animate]);
-
-  if (!keyboard) return null;
-  const topIsUnknownWithCrossFadeTransitions = keyboard.screenY === 0;
-  return topIsUnknownWithCrossFadeTransitions ? windowHeight - keyboard.height : keyboard.screenY;
-}
 
 export function Shell({ motion, locked = false, children }: { motion: ModalMotion; locked?: boolean; children: ReactNode }) {
   const theme = useTheme();

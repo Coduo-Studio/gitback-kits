@@ -1,5 +1,5 @@
 import { MAX_POST_LENGTH, type GitbackClient } from "@gitback/core";
-import { ACTION_TITLES } from "../actions";
+import { ACTION_TITLES, QUESTIONS } from "../actions";
 import { sendRequest } from "../posts";
 import { PostModal } from "./PostModal";
 
@@ -8,7 +8,7 @@ export function RequestModal({ client, onClose }: { client: GitbackClient; onClo
     <PostModal
       client={client}
       title={ACTION_TITLES.request}
-      question="What would you like to do?"
+      question={QUESTIONS.request}
       maxDetailsLength={MAX_POST_LENGTH}
       showsMatches
       send={sendRequest}

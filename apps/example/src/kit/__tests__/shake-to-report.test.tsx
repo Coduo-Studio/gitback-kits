@@ -2,7 +2,7 @@ import { createGitbackClient } from "@gitback/core";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Accelerometer, type AccelerometerMeasurement } from "expo-sensors";
 import { Text } from "react-native";
-import { GitbackProvider, type GitbackAction } from "..";
+import { FeedbackButton, GitbackProvider, type GitbackAction, type ShowBugScreen } from "..";
 import { useShakeToReport } from "../shake";
 import { modalToClose } from "../test/acts";
 import { createFakeClient } from "../test/fake-client";
@@ -42,8 +42,8 @@ async function shake(startsAt: number) {
   await sample(AT_REST, startsAt + 0.3);
 }
 
-function Screen({ shakeToReport }: { shakeToReport?: boolean }) {
-  useShakeToReport(shakeToReport);
+function Screen({ shakeToReport, showBugScreen }: { shakeToReport?: boolean; showBugScreen?: ShowBugScreen }) {
+  useShakeToReport(shakeToReport, showBugScreen);
   return <Text>My app</Text>;
 }
 
@@ -149,4 +149,22 @@ test("KIT-06 shake does not listen when Report a bug is left out of my config", 
   await renderApp(true, ["feedback", "request", "support"]);
 
   expect(listeners.size).toBe(0);
+});
+
+test("SCREEN-09 a shake hands my screen the captured screenshot instead of opening the modal, but not while a modal is open", async () => {
+  const showBugScreen = jest.fn();
+  jest.mocked(createGitbackClient).mockReturnValue(createFakeClient().client);
+  await render(
+    <GitbackProvider publishableKey="pk_test">
+      <Screen shakeToReport showBugScreen={showBugScreen} />
+      <FeedbackButton />
+    </GitbackProvider>,
+  );
+  await shake(10);
+  expect(showBugScreen.mock.calls).toEqual([[{ uri: "file:///tmp/screen.png", type: "image/png" }]]);
+  expect(reportABugShown()).toBe(false);
+
+  await fireEvent.press(screen.getByRole("button", { name: "Send feedback" }));
+  await shake(20);
+  expect(showBugScreen).toHaveBeenCalledTimes(1);
 });

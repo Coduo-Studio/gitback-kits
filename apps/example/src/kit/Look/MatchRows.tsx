@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Match, Matches } from "../matches";
 import { BUSY_OPACITY, pressedScale, TAP_AREA, Tint, TINT } from "./controls";
-import { rowRadius, useTheme } from "./theme";
+import { rowRadius, useTheme, wellRadius } from "./theme";
 
 export const MATCH_ROWS_TEST_ID = "gitback-match-rows";
 export const SKELETON_ROW_TEST_ID = "gitback-skeleton-row";
@@ -12,9 +12,9 @@ const VOTE = { height: 32, minWidth: 78 } as const;
 const BAR_HEIGHT = 12;
 const SHRINKS_BEFORE_THE_WELL = 1000;
 
-type MatchRowsProps = { matches: Matches; voted: ReadonlySet<string>; disabled: boolean; onToggleVote: (match: Match) => void };
+type MatchRowsProps = { matches: Matches; voted: ReadonlySet<string>; disabled: boolean; onPage?: boolean; onToggleVote: (match: Match) => void };
 
-export function MatchRows({ matches, voted, disabled, onToggleVote }: MatchRowsProps) {
+export function MatchRows({ matches, voted, disabled, onPage = false, onToggleVote }: MatchRowsProps) {
   const theme = useTheme();
   if (matches === "none") return null;
   return (
@@ -22,14 +22,14 @@ export function MatchRows({ matches, voted, disabled, onToggleVote }: MatchRowsP
       testID={MATCH_ROWS_TEST_ID}
       keyboardShouldPersistTaps="always"
       alwaysBounceVertical={false}
-      style={[styles.rows, { borderRadius: rowRadius(theme) }]}
-      contentContainerStyle={styles.content}
+      style={[styles.rows, onPage ? { borderRadius: wellRadius(theme) } : { borderRadius: rowRadius(theme), marginBottom: 8 }]}
+      contentContainerStyle={gapOf(onPage)}
     >
       {matches === "loading" ? (
-        <SkeletonRows />
+        <SkeletonRows onPage={onPage} />
       ) : (
         matches.map((match) => (
-          <Row key={match.id}>
+          <Row key={match.id} onPage={onPage}>
             <Text numberOfLines={2} style={[styles.title, { color: theme.colors.text, fontFamily: theme.fontFamily }]}>
               {match.title}
             </Text>
@@ -41,18 +41,20 @@ export function MatchRows({ matches, voted, disabled, onToggleVote }: MatchRowsP
   );
 }
 
-function Row({ children }: { children: ReactNode }) {
+const gapOf = (onPage: boolean) => (onPage ? styles.pageContent : styles.content);
+
+function Row({ onPage, children }: { onPage: boolean; children: ReactNode }) {
   const theme = useTheme();
-  return <View style={[styles.row, { backgroundColor: theme.colors.background, borderRadius: rowRadius(theme) }]}>{children}</View>;
+  return <View style={[styles.row, onPage && styles.pageRow, { backgroundColor: theme.colors.background, borderRadius: onPage ? wellRadius(theme) : rowRadius(theme) }]}>{children}</View>;
 }
 
-function SkeletonRows() {
+function SkeletonRows({ onPage }: { onPage: boolean }) {
   const { radius } = useTheme();
   return (
-    <View accessible accessibilityLabel="Looking for matches" accessibilityState={{ busy: true }} accessibilityLiveRegion="polite" style={styles.content}>
+    <View accessible accessibilityLabel="Looking for matches" accessibilityState={{ busy: true }} accessibilityLiveRegion="polite" style={gapOf(onPage)}>
       {SKELETON_WIDTHS.map((width) => (
         <View key={width} testID={SKELETON_ROW_TEST_ID}>
-          <Row>
+          <Row onPage={onPage}>
             <View style={styles.barRoom}>
               <View style={{ width, height: BAR_HEIGHT }}>
                 <Tint opacity={TINT.strong} radius={BAR_HEIGHT / 2} />
@@ -96,9 +98,11 @@ function VoteButton({ match, voted, disabled, onPress }: { match: Match; voted: 
 }
 
 const styles = StyleSheet.create({
-  rows: { flexGrow: 0, flexShrink: SHRINKS_BEFORE_THE_WELL, marginBottom: 8 },
+  rows: { flexGrow: 0, flexShrink: SHRINKS_BEFORE_THE_WELL },
   content: { gap: 4 },
+  pageContent: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, padding: 8, paddingLeft: 20 },
+  pageRow: { minHeight: 52, padding: 10, paddingLeft: 20 },
   title: { flex: 1, fontSize: 15, lineHeight: 20 },
   barRoom: { flex: 1 },
   ghost: { width: VOTE.minWidth, height: VOTE.height },

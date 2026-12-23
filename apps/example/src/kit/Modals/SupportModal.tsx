@@ -1,18 +1,16 @@
 import { isEmail, MAX_EMAIL_LENGTH, MAX_SUPPORT_MESSAGE_LENGTH, type GitbackClient } from "@gitback/core";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
-import { ACTION_TITLES } from "../actions";
+import { ACTION_TITLES, QUESTIONS } from "../actions";
 import { PrimaryPill } from "../Look/controls";
 import { EmailField, MessageField } from "../Look/fields";
 import { useModalMotion } from "../Look/motion";
+import { SupportSentCard } from "../Look/ResultCards";
 import { Footer, Shell, Well } from "../Look/Shell";
-import { useTheme } from "../Look/theme";
 import { sendSupport } from "../posts";
 import { useSending } from "../sending";
 import { WriteFooter } from "./WriteFooter";
 
 export function SupportModal({ client, onClose }: { client: GitbackClient; onClose: () => void }) {
-  const { colors, fontFamily } = useTheme();
   const motion = useModalMotion(onClose);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
@@ -22,9 +20,7 @@ export function SupportModal({ client, onClose }: { client: GitbackClient; onClo
     <Shell motion={motion} locked={sending}>
       {sent ? (
         <>
-          <Well title="Message sent">
-            <Text style={[styles.reply, { color: colors.text, fontFamily }]}>{`We'll reply to ${sent.email}.`}</Text>
-          </Well>
+          <SupportSentCard email={sent.email} />
           <Footer>
             <PrimaryPill label="Done" onPress={motion.close} />
           </Footer>
@@ -38,7 +34,7 @@ export function SupportModal({ client, onClose }: { client: GitbackClient; onClo
                 setMessage(text);
                 clearFailure();
               }}
-              placeholder="How can we help?"
+              placeholder={QUESTIONS.support}
               maxLength={MAX_SUPPORT_MESSAGE_LENGTH}
               editable={!sending}
             />
@@ -65,5 +61,3 @@ export function SupportModal({ client, onClose }: { client: GitbackClient; onClo
     </Shell>
   );
 }
-
-const styles = StyleSheet.create({ reply: { marginTop: 14, fontSize: 17, lineHeight: 24 } });

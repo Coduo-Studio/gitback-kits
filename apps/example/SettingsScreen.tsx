@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, Text, View, useColorScheme } from "react-native";
-import { ACTION_TITLES, useGitback, type GitbackAction } from "./src/kit";
+import { ACTION_TITLES, FEEDBACK_SUPPORT_TITLE, SHAKE_TO_REPORT_LABEL, useGitback, type GitbackAction } from "./src/kit";
+
+export type ShakeOpens = "modal" | "one-screen" | null;
 
 type SettingsScreenProps = {
   onBack: () => void;
-  shakeToReport: boolean;
-  onShakeToReportChange: (on: boolean) => void;
+  onOpenOneScreen: () => void;
+  shakeOpens: ShakeOpens;
+  onShakeOpensChange: (opens: ShakeOpens) => void;
 };
 
 const PALETTE = {
@@ -17,7 +20,7 @@ type Palette = (typeof PALETTE)[keyof typeof PALETTE];
 
 export const usePalette = (): Palette => PALETTE[useColorScheme() === "dark" ? "dark" : "light"];
 
-export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }: SettingsScreenProps) {
+export function SettingsScreen({ onBack, onOpenOneScreen, shakeOpens, onShakeOpensChange }: SettingsScreenProps) {
   const { actions, openFeedback, openBugReport, openFeatureRequest, openSupport } = useGitback();
   const open: Record<GitbackAction, () => void> = {
     feedback: openFeedback,
@@ -37,19 +40,49 @@ export function SettingsScreen({ onBack, shakeToReport, onShakeToReportChange }:
           Settings
         </Text>
       </View>
-      <View style={[styles.group, { backgroundColor: palette.group }]}>
+      <Group title="Modals">
         {actions.map((action, index) => (
           <Row key={action} label={ACTION_TITLES[action]} last={!canReportBugs && index === actions.length - 1} onPress={open[action]} />
         ))}
         {canReportBugs ? (
-          <Row label="Shake to report a bug" last>
-            <View>
-              <Switch value={shakeToReport} onValueChange={onShakeToReportChange} accessibilityLabel="Shake to report a bug" />
-            </View>
-          </Row>
+          <ShakeRow on={shakeOpens === "modal"} spokenLabel={SHAKE_TO_REPORT_LABEL} onChange={(on) => onShakeOpensChange(on ? "modal" : null)} />
         ) : null}
-      </View>
+      </Group>
+      {actions.length > 0 ? (
+        <Group title="One screen">
+          <Row label={FEEDBACK_SUPPORT_TITLE} last={!canReportBugs} onPress={onOpenOneScreen} />
+          {canReportBugs ? (
+            <ShakeRow
+              on={shakeOpens === "one-screen"}
+              spokenLabel={`${SHAKE_TO_REPORT_LABEL} on one screen`}
+              onChange={(on) => onShakeOpensChange(on ? "one-screen" : null)}
+            />
+          ) : null}
+        </Group>
+      ) : null}
     </View>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const palette = usePalette();
+  return (
+    <>
+      <Text accessibilityRole="header" style={styles.groupTitle}>
+        {title}
+      </Text>
+      <View style={[styles.group, { backgroundColor: palette.group }]}>{children}</View>
+    </>
+  );
+}
+
+function ShakeRow({ on, spokenLabel, onChange }: { on: boolean; spokenLabel: string; onChange: (on: boolean) => void }) {
+  return (
+    <Row label={SHAKE_TO_REPORT_LABEL} last>
+      <View>
+        <Switch value={on} onValueChange={onChange} accessibilityLabel={spokenLabel} />
+      </View>
+    </Row>
   );
 }
 
@@ -75,7 +108,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, gap: 8, marginBottom: 16 },
   back: { fontSize: 17, lineHeight: 22 },
   title: { fontSize: 34, lineHeight: 41, fontWeight: "700" },
-  group: { marginHorizontal: 16, borderRadius: 10, overflow: "hidden" },
+  groupTitle: { marginHorizontal: 32, marginBottom: 6, fontSize: 13, lineHeight: 18, color: "#8e8e93" },
+  group: { marginHorizontal: 16, marginBottom: 24, borderRadius: 10, overflow: "hidden" },
   row: {
     minHeight: 48,
     paddingHorizontal: 16,
