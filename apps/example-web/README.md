@@ -20,6 +20,26 @@ VITE_GITBACK_KEY=<your publishable key> pnpm --filter gitback-kits-example-web d
 
 `VITE_GITBACK_BASE_URL` sends to another server, such as `https://staging.gitback.us`. The example passes it to `createGitbackClient` as `baseUrl`. Without it, requests go to `https://gitback.us`. It does nothing without a key.
 
+## Browser tests
+
+Playwright walks both dialogs in Chromium. Install Chromium once, then run everything or one part:
+
+```bash
+pnpm --filter gitback-kits-example-web exec playwright install chromium
+pnpm --filter gitback-kits-example-web test:browser
+pnpm --filter gitback-kits-example-web test:browser --project=wide-dark --project=wide-light --project=phone
+pnpm --filter gitback-kits-example-web test:browser --project=staging
+```
+
+- **Sample data** (`browser-tests/feedback.spec.ts`, `support.spec.ts`) runs without a key at three sizes: wide dark, wide light and phone.
+- **Staging** (`browser-tests/staging.spec.ts`) runs at the wide dark size with the key and server in `apps/staging-board.json`. Each run writes three real posts to that private test Board, with titles that start with "Browser test". The API refuses new posts while 50 held ones wait for the Client, so approve or delete them now and then.
+
+Playwright starts both dev servers itself, on ports 5173 and 5174. On your machine it reuses a server already on 5173, so stop one that runs with a key first.
+
+The pictures are in `apps/example-web/test-results/pictures`, named by state and size, such as `feedback-voted-phone.png`. Each run replaces them. A failed test leaves its trace and a picture in `test-results`. Nothing compares the pictures, so look at them.
+
+`.github/workflows/web-dialogs.yml` runs all of it on every PR that changes the app, and a failed staging test fails the run. Get its pictures with `gh run download <run-id> -n pictures`.
+
 ## Copy into your app
 
 - `src/kit/` except `fake-client.ts` and the tests.
