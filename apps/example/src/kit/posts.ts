@@ -1,6 +1,7 @@
-import { MAX_POST_LENGTH, MAX_TITLE_LENGTH, type GitbackClient, type GitbackErrorKind, type GitbackResult } from "@gitback/core";
+import { MAX_POST_LENGTH, MAX_SUPPORT_MESSAGE_LENGTH, MAX_TITLE_LENGTH, titleAndBody, type GitbackClient, type GitbackErrorKind, type GitbackResult } from "@gitback/core";
 import { nativeApplicationVersion } from "expo-application";
 import { Platform } from "react-native";
+import type { GitbackAction } from "./actions";
 import { screenshotBlob, type Screenshot } from "./screenshot";
 
 export type Draft = { title: string; details: string; screenshot: Screenshot | null };
@@ -26,9 +27,30 @@ export const osName = () => `${Platform.OS} ${Platform.Version}`;
 const BLANK_LINE = "\n\n";
 export const MAX_BUG_DETAILS_LENGTH = MAX_POST_LENGTH - MAX_TITLE_LENGTH - BLANK_LINE.length;
 
+export const FIELD_LIMITS = {
+  feedback: { title: MAX_TITLE_LENGTH, details: MAX_POST_LENGTH },
+  bug: { title: MAX_TITLE_LENGTH, details: MAX_BUG_DETAILS_LENGTH },
+  request: { title: MAX_TITLE_LENGTH, details: MAX_POST_LENGTH },
+  support: { title: MAX_SUPPORT_MESSAGE_LENGTH, details: 0 },
+} as const satisfies Record<GitbackAction, { title: number; details: number }>;
+
 const failed = (failure: Failure): FailedSend => ({ kind: "failed", failure });
 const failureOf = (error: { kind: GitbackErrorKind }): Failure => (error.kind === "capped" ? "over-limit" : "offline");
 const oneLine = (text: string) => text.trim().replace(/\s*\n\s*/g, " ");
+
+const wholeText = (title: string, details: string) => (details ? `${title}${BLANK_LINE}${details}` : title);
+
+function feedbackText(title: string, details: string): { title: string; body?: string } {
+  if (title.length > MAX_TITLE_LENGTH) return titleAndBody(wholeText(title, details));
+  return details ? { title, body: details } : { title };
+}
+
+export function fitsAction(action: GitbackAction, draft: Pick<Draft, "title" | "details">): boolean {
+  if (action === "support") return draft.title.trim().length <= MAX_SUPPORT_MESSAGE_LENGTH;
+  const [title, details] = [oneLine(draft.title), draft.details.trim()];
+  const longest = action === "bug" ? wholeText(title, details) : (feedbackText(title, details).body ?? "");
+  return longest.length <= MAX_POST_LENGTH;
+}
 
 async function post(draft: Draft, request: (title: string, details: string, attachment: { screenshot?: Blob }) => Promise<GitbackResult<"feedback" | "bugs">>): Promise<Answer> {
   const title = oneLine(draft.title);
@@ -46,14 +68,14 @@ async function post(draft: Draft, request: (title: string, details: string, atta
 }
 
 const sendFeedbackOf = (kind: "feedback" | "feature") => (client: GitbackClient, draft: Draft) =>
-  post(draft, (title, details, attachment) => client.feedback({ kind, title, ...(details ? { body: details } : {}), ...attachment }));
+  post(draft, (title, details, attachment) => client.feedback({ kind, ...feedbackText(title, details), ...attachment }));
 
 export const sendFeedback = sendFeedbackOf("feedback");
 export const sendRequest = sendFeedbackOf("feature");
 
 export const sendBug = (client: GitbackClient, draft: Draft) =>
   post(draft, (title, details, attachment) =>
-    client.bugs({ text: details ? `${title}${BLANK_LINE}${details}` : title, appVersion: appVersion(), os: osName(), ...attachment }),
+    client.bugs({ text: wholeText(title, details), appVersion: appVersion(), os: osName(), ...attachment }),
   );
 
 export async function sendSupport(client: GitbackClient, draft: { message: string; email: string }): Promise<{ email: string } | FailedSend> {

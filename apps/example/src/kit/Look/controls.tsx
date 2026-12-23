@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { Glyph } from "./Glyph";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Glyph, type GlyphName } from "./Glyph";
 import { useTheme } from "./theme";
 
 export const PRIMARY_BUTTON_TEST_ID = "gitback-primary-button";
@@ -115,10 +115,48 @@ export function QuietPill({
   );
 }
 
-export function ErrorLine({ children }: { children: string }) {
+export function RoundButton({
+  glyph,
+  label,
+  primary = false,
+  busy = false,
+  disabled = false,
+  onPress,
+}: {
+  glyph: GlyphName;
+  label: string;
+  primary?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors, radius } = useTheme();
+  const color = primary ? colors.background : colors.text;
+  return (
+    <Pressable
+      testID={primary ? PRIMARY_BUTTON_TEST_ID : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.round,
+        { borderRadius: radius, opacity: disabled ? OFF_OPACITY : 1 },
+        primary && { backgroundColor: colors.accent },
+        pressedScale(pressed),
+      ]}
+    >
+      {primary ? null : <Tint opacity={TINT.quiet} radius={radius} />}
+      {busy ? <ActivityIndicator color={color} /> : <Glyph name={glyph} size={primary ? 20 : 22} color={color} />}
+    </Pressable>
+  );
+}
+
+export function ErrorLine({ children, style }: { children: string; style?: StyleProp<ViewStyle> }) {
   const { colors, fontFamily } = useTheme();
   return (
-    <View style={styles.error}>
+    <View style={[styles.error, style]}>
       <View style={styles.errorGlyph}>
         <Glyph name="warning" size={18} color={colors.text} />
       </View>
@@ -144,6 +182,7 @@ const styles = StyleSheet.create({
   primaryLabel: { fontWeight: "600" },
   quiet: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, height: QUIET_HEIGHT, marginTop: 12 },
   quietLabel: { fontSize: 15, lineHeight: 20, fontWeight: "500" },
+  round: { width: TAP_AREA, height: TAP_AREA, alignItems: "center", justifyContent: "center" },
   error: { flexDirection: "row", gap: 8, marginTop: 12, marginHorizontal: 18 },
   errorGlyph: { marginTop: 1 },
   errorText: { flex: 1, fontSize: 15, lineHeight: 20 },

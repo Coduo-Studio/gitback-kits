@@ -27,13 +27,20 @@ function useReduceMotion(): boolean | null {
   return reduceMotion;
 }
 
-export type ModalMotion = {
+export type ContentMotion = { reduceMotion: boolean; animateNextChange: () => void };
+
+export type ModalMotion = ContentMotion & {
   opacity: Animated.Value;
   scale: Animated.AnimatedInterpolation<number> | number;
-  reduceMotion: boolean;
-  animateNextChange: () => void;
   close: () => void;
 };
+
+const contentMotion = (reduceMotion: boolean | null): ContentMotion => ({
+  reduceMotion: reduceMotion ?? false,
+  animateNextChange: () => LayoutAnimation.configureNext(reduceMotion ? FADE_LAYOUT : SPRING_LAYOUT),
+});
+
+export const useContentMotion = (): ContentMotion => contentMotion(useReduceMotion());
 
 export function useModalMotion(onClosed: () => void): ModalMotion {
   const [opacity] = useState(() => new Animated.Value(0));
@@ -46,10 +53,9 @@ export function useModalMotion(onClosed: () => void): ModalMotion {
   }, [opacity, reduceMotion]);
 
   return {
+    ...contentMotion(reduceMotion),
     opacity,
     scale: reduceMotion ? 1 : opacity.interpolate({ inputRange: [0, 1], outputRange: [CLOSED_SCALE, 1] }),
-    reduceMotion: reduceMotion ?? false,
-    animateNextChange: () => LayoutAnimation.configureNext(reduceMotion ? FADE_LAYOUT : SPRING_LAYOUT),
     close: () => {
       if (closing.current) return;
       closing.current = true;

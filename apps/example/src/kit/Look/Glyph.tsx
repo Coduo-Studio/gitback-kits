@@ -36,6 +36,23 @@ const DRAWINGS = {
       [[5.5, 4.5], [9.5, 4.5], [9.5, 8.5]],
     ],
   },
+  send: {
+    viewBox: 20,
+    stroke: 2.4,
+    strokes: [
+      [[10, 16], [10, 4]],
+      [[5, 9], [10, 4], [15, 9]],
+    ],
+  },
+  backChevron: { viewBox: 22, stroke: 2.2, strokes: [[[13.5, 4.5], [7, 11], [13.5, 17.5]]] },
+  backArrow: {
+    viewBox: 24,
+    stroke: 2,
+    strokes: [
+      [[20, 12], [4, 12]],
+      [[11, 5], [4, 12], [11, 19]],
+    ],
+  },
   warning: {
     viewBox: 20,
     stroke: 1.7,

@@ -1,6 +1,7 @@
 import { createGitbackClient, type GitbackClient } from "@gitback/core";
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { GITBACK_ACTIONS, type GitbackAction } from "./actions";
+import { GitbackContext, type GitbackApi } from "./context";
 import { ThemeProvider, useResolvedTheme, type GitbackTheme } from "./Look/theme";
 import { BugModal } from "./Modals/BugModal";
 import { FeedbackModal } from "./Modals/FeedbackModal";
@@ -8,15 +9,6 @@ import { RequestModal } from "./Modals/RequestModal";
 import { SupportModal } from "./Modals/SupportModal";
 import { captureScreenshot, type Screenshot } from "./screenshot";
 import { secureStoreStorage } from "./storage";
-
-export type GitbackApi = {
-  actions: readonly GitbackAction[];
-  openFeedback: () => void;
-  openBugReport: () => Promise<void>;
-  openFeatureRequest: () => void;
-  openSupport: () => void;
-  identify: (userId: string) => Promise<void>;
-};
 
 export type GitbackProviderProps = {
   publishableKey: string;
@@ -27,8 +19,6 @@ export type GitbackProviderProps = {
 };
 
 type OpenModal = { kind: "feedback" | "request" | "support" } | { kind: "bug"; screenshot: Screenshot | null } | null;
-
-const GitbackContext = createContext<GitbackApi | null>(null);
 
 export function GitbackProvider({ publishableKey, baseUrl, theme, actions = GITBACK_ACTIONS, children }: GitbackProviderProps) {
   const client: GitbackClient = useMemo(
@@ -57,18 +47,24 @@ export function GitbackProvider({ publishableKey, baseUrl, theme, actions = GITB
         const screenshot = await captureScreenshot();
         open({ kind: "bug", screenshot });
       },
+      openBugScreen: async (show) => {
+        if (!canOpen("bug")) return;
+        const screenshot = await captureScreenshot();
+        if (canOpen("bug")) show(screenshot);
+      },
       openFeatureRequest: () => open({ kind: "request" }),
       openSupport: () => open({ kind: "support" }),
       identify: (userId) => client.identify(userId),
     };
   }, [client, shownActions]);
+  const context = useMemo(() => ({ api, client }), [api, client]);
   const close = () => {
     openModal.current = null;
     setModal(null);
   };
 
   return (
-    <GitbackContext.Provider value={api}>
+    <GitbackContext.Provider value={context}>
       <ThemeProvider value={resolved}>
         {children}
         {modal?.kind === "feedback" ? <FeedbackModal client={client} onClose={close} /> : null}
@@ -78,10 +74,4 @@ export function GitbackProvider({ publishableKey, baseUrl, theme, actions = GITB
       </ThemeProvider>
     </GitbackContext.Provider>
   );
-}
-
-export function useGitback(): GitbackApi {
-  const api = useContext(GitbackContext);
-  if (!api) throw new Error("useGitback needs a GitbackProvider above it");
-  return api;
 }

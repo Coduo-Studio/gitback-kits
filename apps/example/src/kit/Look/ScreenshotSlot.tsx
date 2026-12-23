@@ -12,10 +12,17 @@ const TAP_AREA = 44;
 const ROOM_FOR_TAP_AREA = TAP_AREA / 2 - REMOVE_CENTER_INSET;
 const GAP_ABOVE_THUMBNAIL = 12;
 
-export function ScreenshotSlot({ uri, disabled, onAdd, onRemove }: { uri: string | null; disabled: boolean; onAdd: () => void; onRemove: () => void }) {
+type ThumbnailProps = { uri: string; disabled: boolean; onRemove: () => void };
+
+export function ScreenshotSlot({ uri, disabled, onAdd, onRemove }: Omit<ThumbnailProps, "uri"> & { uri: string | null; onAdd: () => void }) {
+  const { colors } = useTheme();
+  if (!uri) return <QuietPill label="Add screenshot" before={<Glyph name="photo" size={18} color={colors.text} />} disabled={disabled} onPress={onAdd} />;
+  return <Thumbnail uri={uri} disabled={disabled} onRemove={onRemove} />;
+}
+
+export function Thumbnail({ uri, disabled, onRemove }: ThumbnailProps) {
   const theme = useTheme();
   const { colors } = theme;
-  if (!uri) return <QuietPill label="Add screenshot" before={<Glyph name="photo" size={18} color={colors.text} />} disabled={disabled} onPress={onAdd} />;
   const borderRadius = innerRadius(theme);
   return (
     <View style={[styles.slot, { opacity: disabled ? 0.5 : 1 }]}>
