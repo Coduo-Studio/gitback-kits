@@ -10,13 +10,11 @@ export function DoneStep({
   icon,
   title,
   line,
-  postUrl,
   onDone,
 }: {
   icon: ReactNode;
   title: string;
   line?: string;
-  postUrl?: string;
   onDone: () => void;
 }) {
   return (
@@ -28,18 +26,9 @@ export function DoneStep({
         <DialogTitle className="text-lg leading-6 font-semibold">{title}</DialogTitle>
         {line && <p className="text-sm text-muted-foreground">{line}</p>}
       </div>
-      <div className="flex gap-2">
-        {postUrl && (
-          <Button asChild variant="outline" size="lg" className="h-10 px-4">
-            <a href={postUrl} target="_blank" rel="noreferrer">
-              View post
-            </a>
-          </Button>
-        )}
-        <Button type="button" size="lg" className="h-10 px-4" onClick={onDone}>
-          Done
-        </Button>
-      </div>
+      <Button type="button" size="lg" className="h-10 px-4" onClick={onDone}>
+        Done
+      </Button>
     </div>
   );
 }

@@ -110,9 +110,9 @@ describe("the real client", () => {
   });
 
   test.each([
-    ["held", { kind: "held" }],
+    ["held", { kind: "held", id: "D_1" }],
     ["dropped", { kind: "dropped" }],
-    ["written", { kind: "written", url: undefined }],
+    ["written", { kind: "written", id: "D_1", url: undefined }],
   ])("WEB-08 a post saved as %s without a link is never answered as failed", async (status, answer) => {
     const { client } = kitClient({ "POST /feedback": { status: 201, body: { id: "D_1", status } } });
     expect(await client.post({ type: "feature", title: "Export" })).toEqual(answer);
@@ -125,6 +125,24 @@ describe("the real client", () => {
   ])("WEB-08 Support refused with %i answers failed with the reason %s", async (status, reason) => {
     const { client } = kitClient({ "POST /support": refused(status) });
     expect(await client.sendToSupport({ message: "Help", email: "maya@example.com" })).toEqual({ kind: "failed", reason });
+  });
+
+  test("WEB-08 saving a post's email and stopping its emails send the post's id", async () => {
+    const answer = (email: boolean) => ({ status: 200, body: { id: "D_1", email } });
+    const { client, sent } = kitClient({ "POST /feedback/email": answer(true), "DELETE /feedback/email": answer(false) });
+    expect(await client.saveEmail({ postId: "D_1", email: "maya@example.com" })).toEqual({ kind: "saved" });
+    expect(await client.stopEmails("D_1")).toEqual({ kind: "stopped" });
+    const authorization = `Bearer ${KEY}`;
+    expect(sent).toEqual([
+      { call: "POST /feedback/email", authorization, isForm: false, body: { postId: "D_1", email: "maya@example.com", installId: INSTALL_ID } },
+      { call: "DELETE /feedback/email", authorization, isForm: false, body: { postId: "D_1", installId: INSTALL_ID } },
+    ]);
+  });
+
+  test("WEB-08 a refused save or stop of a post's emails answers failed with its own reason", async () => {
+    const { client } = kitClient({ "POST /feedback/email": refused(404), "DELETE /feedback/email": refused(503) });
+    expect(await client.saveEmail({ postId: "D_1", email: "maya@example.com" })).toEqual({ kind: "failed", reason: "no-item" });
+    expect(await client.stopEmails("D_1")).toEqual({ kind: "failed", reason: "server" });
   });
 
   test("WEB-08 a post refused for its key or the limit answers failed with its own reason", async () => {
@@ -166,6 +184,26 @@ describe.each(["fake", "real"] as const)("the example's dialogs with the %s clie
       isForm: true,
       body: { ...fields, installId: INSTALL_ID, screenshot: image },
     });
+  });
+
+  test("WEB-08 I save an email for the post I sent, then stop its emails", async () => {
+    const { sent, user } = openExample({
+      "POST /feedback": WRITTEN,
+      "POST /feedback/email": { status: 200, body: { id: "D_1", email: true } },
+      "DELETE /feedback/email": { status: 200, body: { id: "D_1", email: false } },
+    });
+    await user.click(screen.getByRole("button", { name: "Feedback & Bugs" }));
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(await screen.findByRole("textbox", { name: "Email for replies" }), "maya@example.com");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Stop emails" }));
+    expect(await screen.findByRole("textbox", { name: "Email for replies" })).toHaveValue("");
+    if (which === "fake") return expect(sent).toEqual([]);
+    expect(sent.slice(1).map(({ call, body }) => [call, body])).toEqual([
+      ["POST /feedback/email", { postId: "D_1", email: "maya@example.com", installId: INSTALL_ID }],
+      ["DELETE /feedback/email", { postId: "D_1", installId: INSTALL_ID }],
+    ]);
   });
 
   test("WEB-08 the longest title and details fit a bug's text exactly", async () => {

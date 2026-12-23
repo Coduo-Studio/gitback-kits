@@ -38,8 +38,17 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
     post: async (post) => {
       const result = await sendPost(post);
       if (!result.ok) return { kind: "failed", reason: result.error.kind };
-      if (result.data.status === "written") return { kind: "written", url: result.data.link };
-      return { kind: result.data.status };
+      const { id, status, link } = result.data;
+      if (status === "written") return { kind: status, id, url: link };
+      return status === "held" ? { kind: status, id } : { kind: status };
+    },
+    saveEmail: async (postEmail) => {
+      const result = await gitback["feedback-email-post"](postEmail);
+      return result.ok ? { kind: "saved" } : { kind: "failed", reason: result.error.kind };
+    },
+    stopEmails: async (postId) => {
+      const result = await gitback["feedback-email-delete"]({ postId });
+      return result.ok ? { kind: "stopped" } : { kind: "failed", reason: result.error.kind };
     },
     sendToSupport: async (message) => {
       const result = await gitback.support(message);
