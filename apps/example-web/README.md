@@ -10,7 +10,7 @@ pnpm --filter gitback-kits-example-web dev
 pnpm --filter gitback-kits-example-web test
 ```
 
-Open the page, press **Feedback & Bugs** or **Support**, and pick the **Next answer** (sent, held, dropped, failed) to see each screen. Text that mentions export, CSV or spreadsheet finds two matches to Vote on.
+Open the page, press **Feedback & Bugs** or **Support**, and pick the **Next answer** (sent, held, dropped, failed) to see each screen. A feature request whose title mentions export, CSV, spreadsheet, download or share finds three matches to Vote on while you type.
 
 To run it against your own Board, give it the Board's publishable key. The **Next answer** control goes away and every send is real:
 
@@ -18,13 +18,23 @@ To run it against your own Board, give it the Board's publishable key. The **Nex
 VITE_GITBACK_KEY=<your publishable key> pnpm --filter gitback-kits-example-web dev
 ```
 
+`VITE_GITBACK_BASE_URL` sends to another server, such as `https://staging.gitback.us`. The example passes it to `createGitbackClient` as `baseUrl`. Without it, requests go to `https://gitback.us`. It does nothing without a key.
+
 ## Copy into your app
 
 - `src/kit/` except `fake-client.ts` and the tests.
 - `packages/core`, which the kit imports as `@gitback/core`. It is not on npm yet.
 - Your own shadcn `dialog`, `button`, `textarea` and `input` from `src/components/ui/`.
 
-Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. The reply email is remembered in `localStorage` under `gitback.replyEmail`; `email` fills it when nothing is stored.
+Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. Support remembers the reply email in `localStorage` under `gitback.replyEmail`; `email` fills its field when nothing is stored. Feedback & Bugs does not ask for an email yet, so its `email` prop does nothing for now.
+
+## Feedback & Bugs
+
+The End User writes a title, then details and an image if they like. Send needs the title only. The title takes `MAX_TITLE_LENGTH` (200) characters and the details 4,798, so a bug's title, blank line and details fit `MAX_POST_LENGTH` (5,000). Switching type keeps everything typed.
+
+For a feature request the dialog searches for matches while the End User types: from 3 characters, 300 ms after the last key. It shows at most three, under "Someone asked this already", each with a Vote button. When the search finds nothing or fails, nothing shows. While a shown match is voted, the buttons are **Send mine anyway** and **Done**; Done closes without posting.
+
+The dialog stays inside the part of the page that the on-screen keyboard leaves visible, and its body scrolls.
 
 ## Give the dialogs the real client
 
@@ -47,9 +57,9 @@ Support works only on a claimed Board of a private repo with Support on. Anywher
 
 `GitbackKitClient` in `src/kit/client.ts` has five operations:
 
-- `findMatches(text)` gets at most 500 characters and returns items someone asked already, each with `id`, `title` and its Vote count. Return `[]` for none.
+- `findMatches(title)` gets the trimmed title while the End User types a feature request and returns items someone asked already, best first, each with `id`, `title` and its Vote count. The dialog shows the first three. Return `[]` for none. A rejected promise counts as none.
 - `vote(id)` and `removeVote(id)` answer the item's new Vote count. The dialog counts the Vote at once, shows your number when it arrives, and takes the Vote back with one line if the promise rejects.
-- `post({ type, text, email?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
+- `post({ type, title, details?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. The real client sends a feature request or feedback as `title` and `body`, and a bug as one text: the title, a blank line and the details. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
 - `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed", reason? }`.
 
-Both dialogs check the email with `isEmail` from `@gitback/core` before they send. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.
+Support checks the email with `isEmail` from `@gitback/core` before it sends. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.

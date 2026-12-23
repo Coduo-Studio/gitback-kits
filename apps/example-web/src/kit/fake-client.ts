@@ -6,16 +6,17 @@ export const NEXT_ANSWERS: NextAnswer[] = ["sent", "held", "dropped", "failed"];
 export const SAMPLE_MATCHES: KitMatch[] = [
   { id: "export-csv", title: "Export a board to CSV", votes: 14 },
   { id: "spreadsheet", title: "Download all items as a spreadsheet", votes: 6 },
+  { id: "read-only-copy", title: "Share a read-only copy of a board with people who do not have a GitHub account", votes: 3 },
 ];
 
-const MENTIONS_EXPORT = /export|csv|spreadsheet/i;
+const MENTIONS_EXPORT = /export|csv|spreadsheet|download|share/i;
 const FAKE_POST_URL = "https://gitback.us";
 
 export type FakeClient = GitbackKitClient & { nextAnswer: NextAnswer };
 
 export function createFakeClient({
-  matches = (text: string) => (MENTIONS_EXPORT.test(text) ? SAMPLE_MATCHES : []),
-}: { matches?: (text: string) => KitMatch[] } = {}): FakeClient {
+  matches = (title: string) => (MENTIONS_EXPORT.test(title) ? SAMPLE_MATCHES : []),
+}: { matches?: (title: string) => KitMatch[] } = {}): FakeClient {
   const found = new Map<string, KitMatch>();
   const myVotes = new Set<string>();
   const totalVotes = (matchId: string) => {
@@ -31,8 +32,8 @@ export function createFakeClient({
   };
   const client: FakeClient = {
     nextAnswer: "sent",
-    findMatches: async (text) =>
-      matches(text).map((match) => {
+    findMatches: async (title) =>
+      matches(title).map((match) => {
         found.set(match.id, match);
         return { ...match, votes: totalVotes(match.id) };
       }),

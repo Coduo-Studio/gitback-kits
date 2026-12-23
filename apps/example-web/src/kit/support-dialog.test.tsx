@@ -1,11 +1,10 @@
 import { MAX_SUPPORT_MESSAGE_LENGTH } from "@gitback/core";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { SupportAnswer } from "./client";
 import { createFakeClient, type NextAnswer } from "./fake-client";
-import { FeedbackDialog } from "./feedback-dialog";
-import { REPLY_EMAIL_STORAGE_KEY } from "./storage";
+import { EMAIL_NOT_REMEMBERED_WARNING, REPLY_EMAIL_STORAGE_KEY } from "./storage";
 import { SupportDialog } from "./support-dialog";
 
 function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswer?: NextAnswer; email?: string } = {}) {
@@ -17,6 +16,8 @@ function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswe
   const view = render(<SupportDialog open onOpenChange={onOpenChange} client={client} email={email} />);
   return { client, sendToSupport, onOpenChange, user, view };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 const message = () => screen.getByRole("textbox", { name: "Message" });
 const emailField = () => screen.getByRole("textbox", { name: "Your email" });
@@ -110,7 +111,7 @@ describe("Support", () => {
     expect(message()).toHaveValue("Help again");
   });
 
-  test("WEB-04 an email sent to Support fills Feedback & Bugs the next time it opens", async () => {
+  test("WEB-04 an email sent to Support fills Support the next time it opens", async () => {
     const { user, view, sendToSupport } = renderSupport();
     await user.type(message(), "Help");
     await user.type(emailField(), "sam@example.com");
@@ -118,7 +119,22 @@ describe("Support", () => {
     await screen.findByRole("heading", { name: "Message sent" });
     expect(sendToSupport).toHaveBeenCalledWith({ message: "Help", email: "sam@example.com" });
     view.unmount();
-    render(<FeedbackDialog open onOpenChange={vi.fn()} client={createFakeClient()} appVersion="1" os="x" />);
-    expect(screen.getByRole("textbox", { name: "Email for replies, optional" })).toHaveValue("sam@example.com");
+    renderSupport({ email: "prop@example.com" });
+    expect(emailField()).toHaveValue("sam@example.com");
+  });
+
+  test("WEB-05 when the browser refuses localStorage a sent message still shows as sent", async () => {
+    const refusal = new DOMException("The operation is insecure.", "SecurityError");
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw refusal;
+    });
+    const warned = vi.spyOn(console, "warn").mockReturnValue(undefined);
+    const { user, sendToSupport } = renderSupport({ email: "prop@example.com" });
+    expect(emailField()).toHaveValue("prop@example.com");
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
+    expect(sendToSupport).toHaveBeenCalledTimes(1);
+    expect(warned).toHaveBeenCalledWith(EMAIL_NOT_REMEMBERED_WARNING, refusal);
   });
 });

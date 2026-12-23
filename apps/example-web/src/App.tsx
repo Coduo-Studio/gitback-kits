@@ -7,14 +7,19 @@ import { createFakeClient, NEXT_ANSWERS, type FakeClient, type NextAnswer } from
 const EXAMPLE_APP_VERSION = "1.4.2";
 const EXAMPLE_OS = "macOS 27.2";
 
-function exampleClient(gitbackKey?: string): { client: GitbackKitClient; fake?: FakeClient } {
-  if (gitbackKey) return { client: createGitbackKitClient(createGitbackClient({ key: gitbackKey, storage: localStorageGitbackStorage })) };
+type AppProps = { gitbackKey?: string; gitbackBaseUrl?: string };
+
+function exampleClient({ gitbackKey, gitbackBaseUrl }: AppProps): { client: GitbackKitClient; fake?: FakeClient } {
+  if (gitbackKey) {
+    const gitback = createGitbackClient({ key: gitbackKey, baseUrl: gitbackBaseUrl || undefined, storage: localStorageGitbackStorage });
+    return { client: createGitbackKitClient(gitback) };
+  }
   const fake = createFakeClient();
   return { client: fake, fake };
 }
 
-export function App({ gitbackKey }: { gitbackKey?: string }) {
-  const [{ client, fake }] = useState(() => exampleClient(gitbackKey));
+export function App(props: AppProps) {
+  const [{ client, fake }] = useState(() => exampleClient(props));
   const [openDialog, setOpenDialog] = useState<"feedback" | "support" | null>(null);
   const openChange = (dialog: "feedback" | "support") => (open: boolean) => setOpenDialog(open ? dialog : null);
   return (
