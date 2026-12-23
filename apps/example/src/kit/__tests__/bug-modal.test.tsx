@@ -46,6 +46,11 @@ test("BUG-01 I send a bug and it carries the screenshot taken before the modal o
   expect(captureScreen).toHaveBeenCalledWith({ format: "jpg", quality: 0.8 });
 });
 
+test("BUG-01 the screenshot dims in place while the bug sends, because React Native never recreates its view", async () => {
+  await openBugReport();
+  expect(screen.getByLabelText("Screenshot").parent).toHaveProp("collapsable", false);
+});
+
 test("BUG-01 View post opens the bug on the Board", async () => {
   const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   const { user } = await openBugReport();
