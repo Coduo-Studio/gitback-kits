@@ -19,6 +19,7 @@ jobs:
           TEST_RUNNER_SNAPSHOT_DIR: ${{ github.workspace }}/results/snapshots
         run: |
           set -o pipefail
+          export USER="${USER:-$(id -un)}"
           mkdir -p results/snapshots
           {
             brew install --quiet xcodegen
