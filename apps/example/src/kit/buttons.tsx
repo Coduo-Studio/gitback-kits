@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
-import { useGitback, useGitbackTheme } from "./GitbackProvider";
+import { useGitback } from "./GitbackProvider";
+import { useTheme } from "./Look/theme";
 
 type ButtonProps = { label?: string; style?: StyleProp<ViewStyle> };
 
 function KitButton({ label, onPress, style }: { label: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const { colors, fontFamily, radius } = useGitbackTheme();
+  const { colors, fontFamily, radius } = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.button, { borderColor: colors.accent, borderRadius: radius }, style]}>
       <Text style={[styles.label, { color: colors.accent, fontFamily }]}>{label}</Text>

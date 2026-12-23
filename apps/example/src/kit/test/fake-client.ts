@@ -17,6 +17,7 @@ export function createFakeClient() {
     voters: new Map<string, number>(),
     posts: [] as FeedbackInput[],
     bugs: [] as BugInput[],
+    emails: new Map<string, string>(),
     searches: [] as string[],
     nextStatus: "written" as Status,
     failures: new Map<OperationId, Failure>(),
@@ -58,8 +59,18 @@ export function createFakeClient() {
       const matches = board.items.filter((item) => wordsOf(item.title).some((word) => wanted.includes(word)));
       return { ok: true, data: { matches: matches.map((item) => ({ kind: "feedback", ...item })) } };
     },
-    "feedback-email-post": async ({ postId }) => ({ ok: true, data: { id: postId, email: true } }),
-    "feedback-email-delete": async ({ postId }) => ({ ok: true, data: { id: postId, email: false } }),
+    "feedback-email-post": async ({ postId, email }) => {
+      const failure = failed("feedback-email-post");
+      if (failure) return failure;
+      board.emails.set(postId, email);
+      return { ok: true, data: { id: postId, email: true } };
+    },
+    "feedback-email-delete": async ({ postId }) => {
+      const failure = failed("feedback-email-delete");
+      if (failure) return failure;
+      board.emails.delete(postId);
+      return { ok: true, data: { id: postId, email: false } };
+    },
     support: async () => ({ ok: true, data: { status: "sent", mailed: true } }),
     roadmap: async () => ({ ok: true, data: { items: [] } }),
     "votes-post": vote("votes-post", 1),

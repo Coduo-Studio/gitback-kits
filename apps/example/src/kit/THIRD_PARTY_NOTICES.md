@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Feedback and Report a bug dialogs (`ui.tsx`, `FeedbackSheet.tsx`, `BugReportSheet.tsx`) port the design of the Feedback component from Panel UI (https://github.com/panel-ui/PanelUI, `packages/panelui/src/components/feedback`). No Panel UI code is a dependency.
+The Feedback and Report a bug modals (`Look`, `Modals`) port the design of the Feedback component from Panel UI (https://github.com/panel-ui/PanelUI, `packages/panelui/src/components/feedback`). No Panel UI code is a dependency.
 
 ## Panel UI
 
