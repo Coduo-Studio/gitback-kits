@@ -10,6 +10,7 @@ import { fieldLimits, type Draft } from "../posts";
 type ComposerProps = {
   tab: GitbackAction;
   draft: Draft;
+  postsSent: number;
   sending: boolean;
   canSend: boolean;
   onEdit: (change: Partial<Draft>) => void;
@@ -19,7 +20,7 @@ type ComposerProps = {
 
 const roomForCarriedText = (limit: number, text: string) => Math.max(limit, text.length);
 
-export function Composer({ tab, draft, sending, canSend, onEdit, onAddScreenshot, onSend }: ComposerProps) {
+export function Composer({ tab, draft, postsSent, sending, canSend, onEdit, onAddScreenshot, onSend }: ComposerProps) {
   const theme = useTheme();
   const detailsField = useRef<FieldHandle>(null);
   const isSupport = tab === "support";
@@ -32,9 +33,10 @@ export function Composer({ tab, draft, sending, canSend, onEdit, onAddScreenshot
         </View>
       ) : null}
       <View style={styles.line}>
-        <View style={styles.words}>
+        <View key={postsSent} style={styles.words}>
           <ComposerField
             isMessage={isSupport}
+            autoFocus={postsSent === 0}
             value={draft.title}
             onChangeText={(title) => onEdit({ title })}
             placeholder={QUESTIONS[tab]}

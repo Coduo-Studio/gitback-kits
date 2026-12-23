@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { ImageManipulator, type ImageManipulatorContext } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { MODAL_TEST_ID } from "../Look/Shell";
 import type { openFeedback } from "./render-kit";
@@ -6,11 +7,15 @@ import type { openFeedback } from "./render-kit";
 export type Kit = Awaited<ReturnType<typeof openFeedback>>;
 
 export const CAPTURED_URI = "file:///tmp/screen.jpg";
+const PICKED_URI = "file:///tmp/picked";
 export const PHOTO_URI = "file:///tmp/photo.jpg";
-const FILES: Record<string, string> = { [CAPTURED_URI]: "screen bytes", [PHOTO_URI]: "jpeg bytes" };
+const FILES: Record<string, string> = { [CAPTURED_URI]: "screen bytes", [PICKED_URI]: "full-size bytes with a location", [PHOTO_URI]: "jpeg bytes" };
 
 export function serveScreenshotFiles() {
+  const saveAsync = jest.fn(async () => ({ uri: PHOTO_URI }));
+  jest.mocked(ImageManipulator.manipulate).mockReturnValue({ renderAsync: async () => ({ saveAsync }) } as unknown as ImageManipulatorContext);
   globalThis.fetch = jest.fn(async (uri: RequestInfo | URL) => ({ blob: async () => new Blob([FILES[String(uri)] ?? ""]) }) as Response);
+  return { saveAsync };
 }
 
 export const typeTitle = (text: string) => fireEvent.changeText(screen.getByLabelText("Title"), text);
@@ -24,7 +29,7 @@ export const modalToClose = () => waitFor(() => expect(screen.queryByTestId(MODA
 export async function pickPhotoOfType(user: Kit["user"], mimeType: string) {
   jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce({
     canceled: false,
-    assets: [{ uri: PHOTO_URI, width: 1179, height: 2556, mimeType }],
+    assets: [{ uri: PICKED_URI, width: 5712, height: 4284, mimeType }],
   });
   await press(user, "Add screenshot");
 }

@@ -54,11 +54,13 @@ function Page({ capturedScreenshot = null, onBack, style, tabs, tab, onSelect }:
   const client = useGitbackClient();
   const motion = useContentMotion();
   const [draft, setDraft] = useState<Draft>({ title: "", details: "", screenshot: capturedScreenshot });
+  const [postsSent, setPostsSent] = useState(0);
   const [email, setEmail] = useState("");
   const { matches, voted, lookUp, stopLookingUp, toggleVote } = useMatches(client, motion.animateNextChange);
   const startNextPost = () => {
     setDraft((current) => (tab === "support" ? { ...current, title: "" } : { title: "", details: "", screenshot: null }));
     lookUp("");
+    setPostsSent((count) => count + 1);
   };
   const { sending, failure, sent, submit, showFailure, clearFailure, clearSent } = useSending<Sent>(motion, () => SEND[tab](client, draft, email), startNextPost);
 
@@ -124,7 +126,7 @@ function Page({ capturedScreenshot = null, onBack, style, tabs, tab, onSelect }:
           />
         ) : null}
         {failure ? <ErrorLine style={styles.error}>{FAILURE_LINES[failure]}</ErrorLine> : null}
-        <Composer tab={tab} draft={draft} sending={sending} canSend={canSend} onEdit={edit} onAddScreenshot={() => void addScreenshot()} onSend={send} />
+        <Composer tab={tab} draft={draft} postsSent={postsSent} sending={sending} canSend={canSend} onEdit={edit} onAddScreenshot={() => void addScreenshot()} onSend={send} />
       </Column>
     </View>
   );

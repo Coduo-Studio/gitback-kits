@@ -26,7 +26,7 @@ Restart the bundler after changing it.
 ## Install the packages
 
 ```bash
-npx expo install expo-application expo-crypto expo-image-picker expo-secure-store expo-sensors react-native-view-shot openapi-fetch
+npx expo install expo-application expo-crypto expo-image-manipulator expo-image-picker expo-secure-store expo-sensors react-native-view-shot openapi-fetch
 ```
 
 `expo-sensors` is only for shake to report. Without it, delete `shake.ts`.
@@ -153,7 +153,7 @@ A colour you leave out follows the phone's light or dark mode.
 | `matches.ts` | The search for matching posts, and Votes |
 | `sending.ts` | Sending, sent and failed, shared by the modals and the one screen |
 | `posts.ts` | What is sent, and which of the three error lines an answer shows |
-| `screenshot.ts` | Screen capture and the photo picker |
+| `screenshot.ts` | Screen capture, and the photo picker, which shrinks a photo to fit the 5 MB limit |
 | `shake.ts` | Shake to report |
 | `storage.ts` | Keeps the install id in the secure store |
 

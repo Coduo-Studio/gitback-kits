@@ -10,6 +10,7 @@ import { openFeedback, openRequest } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));
+jest.mock("expo-image-manipulator", () => ({ ...jest.requireActual("expo-image-manipulator"), ImageManipulator: { manipulate: jest.fn() } }));
 jest.mock("expo-image-picker", () => ({ ...jest.requireActual("expo-image-picker"), launchImageLibraryAsync: jest.fn() }));
 
 const TITLE = "Offline mode for the reading list";
@@ -54,7 +55,7 @@ function holdNext<Op extends "feedback-matches" | "votes-post">(client: FakeClie
   return () => act(async () => release());
 }
 
-beforeEach(serveScreenshotFiles);
+beforeEach(() => void serveScreenshotFiles());
 afterEach(() => jest.restoreAllMocks());
 
 test("MATCH-01 while I type a title I see three loading rows, then at most three posts that ask for it, above the title", async () => {

@@ -13,6 +13,7 @@ import { renderScreen } from "../test/render-screen";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
 jest.mock("react-native-view-shot", () => ({ captureScreen: jest.fn() }));
+jest.mock("expo-image-manipulator", () => ({ ...jest.requireActual("expo-image-manipulator"), ImageManipulator: { manipulate: jest.fn() } }));
 jest.mock("expo-image-picker", () => ({ ...jest.requireActual("expo-image-picker"), launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-application", () => ({ nativeApplicationVersion: "2.4.0" }));
 
@@ -28,7 +29,7 @@ const typeEmail = (text: string) => fireEvent.changeText(screen.getByLabelText("
 const tabNames = () => screen.getAllByRole("tab").map((tab) => within(tab).getByText(/./).props.children);
 const send = () => screen.getByRole("button", { name: "Send" });
 
-beforeEach(serveScreenshotFiles);
+beforeEach(() => void serveScreenshotFiles());
 afterEach(() => jest.restoreAllMocks());
 
 test("SCREEN-01 the screen opens on Bug, and each tab asks its own question", async () => {
@@ -101,6 +102,17 @@ test.each([
   expect(screen.getByText(TITLE)).toBeOnTheScreen();
   expect(board.posts).toEqual([{ kind, title: TITLE, body: DETAILS, screenshot: expect.any(Blob) }]);
   expect(board.bugs).toEqual([]);
+});
+
+test("SCREEN-02 after a post the title and details are new fields, so neither keeps the height of what I sent, and the keyboard stays down", async () => {
+  const { user } = await renderScreen();
+  const typedIn = [screen.getByLabelText("Title"), screen.getByLabelText("Details")];
+  await typeTitle(TITLE);
+  await press(user, "Send");
+  await screen.findByRole("header", { name: "Posted" });
+  expect(screen.getByLabelText("Title")).not.toBe(typedIn[0]);
+  expect(screen.getByLabelText("Details")).not.toBe(typedIn[1]);
+  expect(screen.getByLabelText("Title")).toHaveProp("autoFocus", false);
 });
 
 test("SCREEN-02 I send a Support message once it has a valid email, and it leaves out what the other tabs hold", async () => {
