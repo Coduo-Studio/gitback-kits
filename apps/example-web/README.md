@@ -26,13 +26,15 @@ VITE_GITBACK_KEY=<your publishable key> pnpm --filter gitback-kits-example-web d
 - `packages/core`, which the kit imports as `@gitback/core`. It is not on npm yet.
 - Your own shadcn `dialog`, `button`, `textarea` and `input` from `src/components/ui/`.
 
-Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. Support remembers the reply email in `localStorage` under `gitback.replyEmail`; `email` fills its field when nothing is stored. Feedback & Bugs does not ask for an email yet, so its `email` prop does nothing for now.
+Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. Both dialogs remember the last reply email in `localStorage` under `gitback.replyEmail`, and each fills its email field with it. `email` fills the field when nothing is stored.
 
 ## Feedback & Bugs
 
 The End User writes a title, then details and an image if they like. Send needs the title only. The title takes `MAX_TITLE_LENGTH` (200) characters and the details 4,798, so a bug's title, blank line and details fit `MAX_POST_LENGTH` (5,000). Switching type keeps everything typed.
 
 For a feature request the dialog searches for matches while the End User types: from 3 characters, 300 ms after the last key. It shows at most three, under "Someone asked this already", each with a Vote button. When the search finds nothing or fails, nothing shows. While a shown match is voted, the buttons are **Send mine anyway** and **Done**; Done closes without posting.
+
+After a post is sent or held, the dialog shows its title and "Email for replies". Sent also has View post when the answer carries a `url`. Save saves the address for that post and remembers it; Stop emails takes it off the post, and the address stays remembered for the next one. Done saves an address the End User edited, but never one that was only filled in. Escape closes without saving.
 
 The dialog stays inside the part of the page that the on-screen keyboard leaves visible, and its body scrolls.
 
@@ -55,11 +57,13 @@ Support works only on a claimed Board of a private repo with Support on. Anywher
 
 ## The client
 
-`GitbackKitClient` in `src/kit/client.ts` has five operations:
+`GitbackKitClient` in `src/kit/client.ts` has seven operations:
 
 - `findMatches(title)` gets the trimmed title while the End User types a feature request and returns items someone asked already, best first, each with `id`, `title` and its Vote count. The dialog shows the first three. Return `[]` for none. A rejected promise counts as none.
 - `vote(id)` and `removeVote(id)` answer the item's new Vote count. The dialog counts the Vote at once, shows your number when it arrives, and takes the Vote back with one line if the promise rejects.
-- `post({ type, title, details?, image?, appVersion?, os? })` answers `{ kind: "written", url? }`, `{ kind: "held" }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. The real client sends a feature request or feedback as `title` and `body`, and a bug as one text: the title, a blank line and the details. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
+- `post({ type, title, details?, image?, appVersion?, os? })` answers `{ kind: "written", id, url? }`, `{ kind: "held", id }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. The real client sends a feature request or feedback as `title` and `body`, and a bug as one text: the title, a blank line and the details. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
+- `saveEmail({ postId, email })` saves the address that gets the replies to a sent or held post, and answers `{ kind: "saved" }` or `{ kind: "failed", reason? }`. `postId` is the `id` that `post` answered.
+- `stopEmails(postId)` takes the address off the post, and answers `{ kind: "stopped" }` or `{ kind: "failed", reason? }`. A rejected promise from either counts as failed.
 - `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed", reason? }`.
 
-Support checks the email with `isEmail` from `@gitback/core` before it sends. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.
+Both dialogs check the email with `isEmail` from `@gitback/core` before they send it. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.

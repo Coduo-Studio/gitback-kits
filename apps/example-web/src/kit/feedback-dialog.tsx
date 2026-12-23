@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
-import { CheckIcon, ClockIcon, ImageIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { ImageIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { MAX_POST_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import type { GitbackKitClient, KitPost, PostAnswer, PostType } from "./client";
 import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image";
 import { useMatches, type MatchRow } from "./matches";
-import { AlertLine, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { AlertLine, SEND_FAILED_LINE, StepClose } from "./parts";
+import { SentStep, type SentPost } from "./sent-step";
 import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
 export type FeedbackDialogProps = {
@@ -38,7 +39,7 @@ export const MAX_DETAILS_LENGTH = MAX_POST_LENGTH - MAX_TITLE_LENGTH - BLANK_LIN
 const VOTE_FAILED_LINE = "Couldn't save your Vote. Try again.";
 
 type SendError = keyof typeof SEND_LINES;
-type Step = { name: "write" } | { name: "sent"; url?: string } | { name: "held" };
+type Step = { name: "write" } | { name: "sent"; post: SentPost };
 
 const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
@@ -60,7 +61,7 @@ export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogPr
 
 type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { close: () => void };
 
-function FeedbackFlow({ client, appVersion, os, close }: FlowProps) {
+function FeedbackFlow({ client, email, appVersion, os, close }: FlowProps) {
   const [step, setStep] = useState<Step>({ name: "write" });
   const [type, setType] = useState<PostType>("feature");
   const [title, setTitle] = useState("");
@@ -91,10 +92,11 @@ function FeedbackFlow({ client, appVersion, os, close }: FlowProps) {
   const send = async () => {
     if (sendError === "dropped") setSendError(null);
     setBusy(true);
-    const answer: PostAnswer = await client.post(draft()).catch(() => ({ kind: "failed" }));
+    const post = draft();
+    const answer: PostAnswer = await client.post(post).catch(() => ({ kind: "failed" }));
     setBusy(false);
-    if (answer.kind === "written") setStep({ name: "sent", url: answer.url });
-    else if (answer.kind === "held") setStep({ name: "held" });
+    if (answer.kind === "written") setStep({ name: "sent", post: { id: answer.id, title: post.title, held: false, url: answer.url } });
+    else if (answer.kind === "held") setStep({ name: "sent", post: { id: answer.id, title: post.title, held: true } });
     else setSendError(answer.kind);
   };
 
@@ -126,9 +128,8 @@ function FeedbackFlow({ client, appVersion, os, close }: FlowProps) {
     setImageRefused(false);
   };
 
-  if (step.name === "sent") return <DoneStep icon={<CheckIcon />} title={kind.sentTitle} postUrl={step.url} onDone={close} />;
-  if (step.name === "held")
-    return <DoneStep icon={<ClockIcon />} title={kind.sentTitle} line="It will be public once the team approves it." onDone={close} />;
+  if (step.name === "sent")
+    return <SentStep client={client} heading={kind.sentTitle} post={step.post} emailProp={email} close={close} />;
 
   return (
     <WriteStep

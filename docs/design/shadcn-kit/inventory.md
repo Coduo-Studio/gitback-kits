@@ -1,6 +1,6 @@
 # Feedback & Bugs on web: drawings against the build
 
-The build is `apps/example-web/src/kit/feedback-dialog.tsx`, with `matches.ts` and `visible-viewport.ts`. This covers the write states of `AlignedWrite.dc.html`, `AlignedPhone.dc.html` and `feedback-states.png`. Sent, Email saved and Held for review are not built as drawn yet: #40 does that. Support is not covered.
+The build is `apps/example-web/src/kit/feedback-dialog.tsx`, with `sent-step.tsx`, `matches.ts` and `visible-viewport.ts`. This covers every state of `AlignedWrite.dc.html`, `AlignedPhone.dc.html` and `feedback-states.png`. Support is not covered.
 
 - **present**: built as drawn.
 - **absent**: drawn, not in the build.
@@ -74,6 +74,39 @@ Checked by component tests, and by looking at the example in Chromium at 1280 ×
 | "Couldn't send. Try again." above the buttons | present | |
 | Cancel and Try again | present | With a voted row on screen the buttons stay "Send mine anyway" and "Done". |
 | "Couldn't send this. Try rewording it." | extra | For a dropped post, with Send in place of Try again. As before. |
+
+## Sent
+
+| Element | State | Note |
+|---|---|---|
+| "Feature request sent", 18/24 semibold, for each type | present | "Bug report sent", "Feedback sent". |
+| No X | present | Escape closes without saving. |
+| The post's title, 14 px medium | present | A long one wraps. |
+| "View post" with an arrow, 36 px high | present | Only when the answer carries a link. Opens a new tab. |
+| Line between the post and the email | present | |
+| "Email for replies", 40 px high, with Save | present | |
+| Save at half strength until the address is valid | present | Off when the field is empty; with an invalid address a press shows the line below. |
+| "Check your email address." above Done | present | It goes when the address is edited. |
+| Done | present | Saves an edited address first. |
+| Field filled with the remembered address or the `email` prop | extra | The drawing starts empty after a reload. |
+| "Couldn't send. Try again." above Done | extra | For a failed Save, Stop emails or Done. |
+| Address fixed while a save runs, with Save and Done off | extra | No drawing shows saving. |
+
+## Email saved
+
+| Element | State | Note |
+|---|---|---|
+| "Replies go to", 12 px muted, over the address | present | |
+| Address on one line, cut with an ellipsis | present | Whole on hover, which is not drawn. |
+| "Stop emails", 36 px high | present | Empties the field. |
+
+## Held for review
+
+| Element | State | Note |
+|---|---|---|
+| "It will be public once the team approves it." under the heading | present | |
+| The post's title and no View post | present | |
+| Email for replies, Save, Stop emails and Done, as for Sent | present | |
 
 ## Phone, above the keyboard
 

@@ -306,11 +306,12 @@ describe("Feedback & Bugs", () => {
     });
   });
 
-  test("WEB-06 sent shows its screen with a link to the post, and Done closes", async () => {
+  test("WEB-06 sent shows the post's title with a link to it, and Done closes", async () => {
     const { user, calls, onOpenChange } = renderFeedback();
     await user.type(title(), "Hello");
     await user.click(send());
     expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(screen.getByText("Hello")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View post" })).toHaveAttribute("href", "https://gitback.us");
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
     expect(calls.post.mock.calls).toEqual([[{ type: "feature", title: "Hello" }]]);
@@ -318,15 +319,26 @@ describe("Feedback & Bugs", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  test("WEB-06 held shows its screen and no link", async () => {
+  test("WEB-06 held shows the post's title, its line and no link", async () => {
     const { user, calls } = renderFeedback({ nextAnswer: "held" });
     await user.type(title(), EXPORT_IDEA);
     await user.click(send());
     expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
     expect(screen.getByText("It will be public once the team approves it.")).toBeInTheDocument();
+    expect(screen.getByText(EXPORT_IDEA)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View post" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
     expect(calls.post.mock.calls).toEqual([[{ type: "feature", title: EXPORT_IDEA }]]);
+  });
+
+  test("WEB-06 a sent post without a link shows no View post", async () => {
+    const { user, calls } = renderFeedback();
+    calls.post.mockResolvedValueOnce({ kind: "written", id: "post-1" });
+    await user.type(title(), "Hello");
+    await user.click(send());
+    expect(await screen.findByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(calls.post.mock.calls).toEqual([[{ type: "feature", title: "Hello" }]]);
   });
 
   test("WEB-06 a failed send keeps the type, title, details and image, and Try again sends them", async () => {
@@ -396,7 +408,7 @@ describe("Feedback & Bugs", () => {
     expect.soft(screen.queryByRole("img", { name: "Attached image" })).toBeInTheDocument();
     expect.soft(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    await settle(() => answer.answer({ kind: "held" }));
+    await settle(() => answer.answer({ kind: "held", id: "post-1" }));
     expect(screen.getByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
     expect(calls.post.mock.calls).toEqual([[{ type: "feature", title: "Hello", details: "World", image: shot }]]);
   });
