@@ -44,10 +44,10 @@ export function DoneStep({
   );
 }
 
-export function StepClose() {
+export function StepClose({ className = "absolute top-2 right-2" }: { className?: string }) {
   return (
     <DialogClose asChild>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-2 right-2">
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" className={className}>
         <XIcon />
       </Button>
     </DialogClose>

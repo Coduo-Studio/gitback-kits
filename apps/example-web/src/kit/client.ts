@@ -6,8 +6,8 @@ export type KitMatch = { id: string; title: string; votes: number };
 
 export type KitPost = {
   type: PostType;
-  text: string;
-  email?: string;
+  title: string;
+  details?: string;
   image?: File;
   appVersion?: string;
   os?: string;
@@ -22,7 +22,7 @@ export type SupportMessage = { message: string; email: string };
 export type SupportAnswer = { kind: "sent" } | FailedAnswer;
 
 export type GitbackKitClient = {
-  findMatches(text: string): Promise<KitMatch[]>;
+  findMatches(title: string): Promise<KitMatch[]>;
   vote(matchId: string): Promise<number>;
   removeVote(matchId: string): Promise<number>;
   post(post: KitPost): Promise<PostAnswer>;
