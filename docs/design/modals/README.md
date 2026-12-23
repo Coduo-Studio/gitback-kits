@@ -6,6 +6,9 @@ inner well, title top left, small close button, two pills in the footer, above t
 adds what Futari's screen has: a title and details, a screenshot on three actions, live matches
 with Votes, an email for replies, and errors that keep the text.
 
+Approved 2026-12-23. Canvas: https://claude.ai/artifact/RJGhe6om6wNHaftfvUommt (page "Modals, Expo"). Re-read it before
+building: it may have been edited since. The SwiftUI version is in `../modals-swiftui/`, the one-screen shape in `../one-screen/`.
+
 Design only. Built in Expo first, then SwiftUI. Nothing here needs a private platform API.
 
 - `boards/*.html`: one static file per board, 402 × 874 pt, inline CSS, no scripts, no network.
@@ -150,10 +153,11 @@ All in points on the 402 × 874 frame. R is the `radius` token (22 by default).
 - Title "Posted", "Held for review" or "Message sent", in the well's title style.
 - Post title: 17/24 medium, 14 under the title, wraps.
 - View post: a 36 pill like Add screenshot, with an arrow glyph after the label. Opens the link.
-- Email box: the same 44 field as Support's, 16 under View post, placeholder "Email for replies",
+- Divider: 1 high, `text` at 10%, 16 under View post, on every result step that has View post.
+- Email box: the same 44 field as Support's, 16 under the divider (Held: 16 under the title), placeholder "Email for replies",
   with Save inside its right end (16 semibold `accent`; `muted` at 50% until the email is valid).
-- Saved: "Replies go to {email}" 15/20 in `muted`, wrapping anywhere, with a Stop emails pill on
-  the right.
+- Saved, stacked, 16 under the divider: "Replies go to" 15/20 in `muted`; 2 under it the email, 17/24 in `text`,
+  wrapping anywhere; 12 under that a Stop emails pill, left-aligned with View post.
 - Support sent: one 17/24 line, "We'll reply to {email}."
 
 **Tallest case**: board 10 with a two-line title is 482 high, which is exactly the room between
