@@ -40,7 +40,7 @@ export function PostCard({ client, post, animateNextChange, errorStyle }: PostCa
   return (
     <>
       <Well title={post.kind === "held" ? "Held for review" : "Posted"}>
-        <Text style={[styles.postTitle, { color: colors.text, fontFamily }]}>{post.title}</Text>
+        <Text numberOfLines={3} style={[styles.postTitle, { color: colors.text, fontFamily }]}>{post.title}</Text>
         {link ? (
           <>
             <QuietPill label="View post" role="link" after={<Glyph name="open" size={14} color={colors.text} />} onPress={() => void Linking.openURL(link)} />

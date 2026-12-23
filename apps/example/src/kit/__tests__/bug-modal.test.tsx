@@ -167,6 +167,7 @@ test("BUG-01 either field can take all the room of a bug, and together they stop
   await screen.findByRole("header", { name: "Posted" });
   expect(board.bugs[0]?.text).toBe(`${"t".repeat(3000)}\n\n${"d".repeat(1998)}`);
   expect(board.bugs[0]?.text).toHaveLength(MAX_POST_LENGTH);
+  expect(screen.getByText("t".repeat(3000))).toHaveProp("numberOfLines", 3);
 });
 
 test("BUG-01 a bug keeps its line breaks, and the result card shows its title on one line", async () => {
