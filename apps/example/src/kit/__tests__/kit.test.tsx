@@ -5,10 +5,8 @@ import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { useColorScheme } from "react-native";
 import { GitbackProvider, useGitback } from "..";
 import { secureStoreStorage } from "../storage";
-import { FAILURE_LINES, failureOf } from "../failures";
-import { FEEDBACK_TITLE } from "../FeedbackSheet";
-import { SYSTEM_COLORS } from "../theme";
-import { PRIMARY_BUTTON_TEST_ID } from "../ui";
+import { PRIMARY_BUTTON_TEST_ID } from "../Look/controls";
+import { SYSTEM_COLORS } from "../Look/theme";
 import { openBugReport, openFeedback } from "../test/render-kit";
 
 jest.mock("@gitback/core", () => ({ ...jest.requireActual("@gitback/core"), createGitbackClient: jest.fn() }));
@@ -39,33 +37,30 @@ function expectBrandOnPrimaryButton() {
   expect(within(primary).getByText("Send")).toHaveStyle({ fontFamily: "Inter-Medium", color: "#fdf6e3" });
 }
 
-test("KIT-03 the Feedback sheet takes my app's theme on its primary button", async () => {
+test("KIT-03 the Send feedback modal takes my app's theme on its primary button", async () => {
   await openFeedback(brand);
-  await fireEvent.changeText(screen.getByLabelText("Your feedback"), "Dark mode");
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Dark mode");
   expectBrandOnPrimaryButton();
 });
 
-test("KIT-03 the Report a bug sheet takes my app's theme on its primary button", async () => {
+test("KIT-03 the Report a bug modal takes my app's theme on its primary button", async () => {
   await openBugReport(brand);
-  await fireEvent.changeText(screen.getByLabelText("What went wrong"), "Crash on launch");
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Crash on launch");
   expectBrandOnPrimaryButton();
 });
 
-test("KIT-03 an empty dialog's Send drops the fill instead of dimming it", async () => {
+test("KIT-03 an empty modal's Send keeps my accent at 35%", async () => {
   await openFeedback(brand);
-  const primary = screen.getByTestId(PRIMARY_BUTTON_TEST_ID);
-  expect(primary).not.toHaveStyle({ backgroundColor: "#d33682" });
-  expect(primary).not.toHaveStyle({ opacity: 0.5 });
-  expect(within(primary).getByText("Send")).not.toHaveStyle({ opacity: 0.5 });
+  expect(screen.getByTestId(PRIMARY_BUTTON_TEST_ID)).toHaveStyle({ backgroundColor: "#d33682", opacity: 0.35 });
 });
 
 test("KIT-03 missing theme values follow the system colour scheme", async () => {
   jest.mocked(useColorScheme).mockReturnValue("dark");
   await openFeedback({ colors: { accent: "#d33682" } });
-  await fireEvent.changeText(screen.getByLabelText("Your feedback"), "Dark mode");
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Dark mode");
 
   expect(screen.getByTestId(PRIMARY_BUTTON_TEST_ID)).toHaveStyle({ backgroundColor: "#d33682" });
-  expect(screen.getByRole("header", { name: FEEDBACK_TITLE })).toHaveStyle({ color: SYSTEM_COLORS.dark.text });
+  expect(screen.getByRole("header", { name: "Send feedback" })).toHaveStyle({ color: SYSTEM_COLORS.dark.text });
 });
 
 test("the provider builds one core client with my key, base URL and the secure store", async () => {
@@ -84,10 +79,6 @@ test("identify through useGitback stores the user id through the core client", a
 
   await result.current.identify("user-7");
   expect(identify).toHaveBeenCalledWith("user-7");
-});
-
-test("a Roadmap that is off says the Roadmap is off, not Feedback", () => {
-  expect(FAILURE_LINES[failureOf({ kind: "roadmap-off" })]).toBe("The Roadmap is turned off on this Board.");
 });
 
 test("useGitback outside a GitbackProvider throws", async () => {

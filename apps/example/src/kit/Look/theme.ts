@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { useColorScheme } from "react-native";
 
 export type GitbackColors = { background: string; text: string; accent: string; muted: string };
@@ -32,3 +33,19 @@ export function useResolvedTheme(theme: GitbackTheme | undefined): ResolvedTheme
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   return resolveTheme(theme, scheme);
 }
+
+const ThemeContext = createContext<ResolvedTheme | null>(null);
+
+export const ThemeProvider = ThemeContext.Provider;
+
+export function useTheme(): ResolvedTheme {
+  const theme = useContext(ThemeContext);
+  if (!theme) throw new Error("useTheme needs a GitbackProvider above it");
+  return theme;
+}
+
+export const SHELL_PADDING = 8;
+
+export const wellRadius = (theme: ResolvedTheme) => theme.radius + SHELL_PADDING;
+export const shellRadius = (theme: ResolvedTheme) => wellRadius(theme) + SHELL_PADDING;
+export const innerRadius = (theme: ResolvedTheme) => Math.max(theme.radius - 8, 6);
