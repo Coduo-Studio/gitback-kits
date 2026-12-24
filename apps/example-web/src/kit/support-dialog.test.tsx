@@ -177,4 +177,18 @@ describe("Support", () => {
     expect(screen.getByText("We’ll reply to maya@example.com. We couldn’t email you a confirmation.")).toBeInTheDocument();
     expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
   });
+
+  test("WEB-05 while a message is sending, Escape and Close keep the dialog open, and it shows Message sent", async () => {
+    const { user, sendToSupport, onOpenChange } = renderSupport({ email: "maya@example.com" });
+    let answer!: (sent: SupportAnswer) => void;
+    sendToSupport.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await act(async () => answer({ kind: "sent", mailed: true }));
+    expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
+    expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
+  });
 });

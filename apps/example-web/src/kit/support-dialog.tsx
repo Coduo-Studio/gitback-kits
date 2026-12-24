@@ -22,28 +22,43 @@ export type SupportDialogProps = {
 
 export function SupportDialog({ open, onOpenChange, client, email }: SupportDialogProps) {
   const aboveKeyboard = useAboveKeyboardStyle();
+  const [busy, setBusy] = useState(false);
+  const changeOpen = (next: boolean) => {
+    if (next || !busy) onOpenChange(next);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
         style={aboveKeyboard}
         className={cn("gap-0 overflow-y-auto overscroll-contain sm:max-w-[460px]", FIT_ABOVE_KEYBOARD)}
       >
-        <SupportFlow client={client} emailProp={email} close={() => onOpenChange(false)} />
+        <SupportFlow client={client} emailProp={email} busy={busy} setBusy={setBusy} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; emailProp?: string; close: () => void }) {
+function SupportFlow({
+  client,
+  emailProp,
+  busy,
+  setBusy,
+  close,
+}: {
+  client: GitbackKitClient;
+  emailProp?: string;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  close: () => void;
+}) {
   const [text, setText] = useState("");
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? rememberedEmail(emailProp);
   const [sent, setSent] = useState<{ to: string; mailed: boolean } | null>(null);
   const [emailRefused, setEmailRefused] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
   const ready = text.trim() !== "" && email.trim() !== "" && !busy;
 
   const submit = async (event: FormEvent) => {

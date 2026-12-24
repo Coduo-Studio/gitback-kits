@@ -61,7 +61,7 @@ For a feature request the dialog searches for matches while the End User types: 
 
 After a post is sent or held, the dialog shows its title and "Email for replies". Sent also has View post when the answer carries a `url`. Save saves the address for that post and remembers it; Stop emails takes it off the post, and the address stays remembered for the next one. Done saves an address the End User edited, but never one that was only filled in. Escape closes without saving.
 
-Both dialogs stay inside the part of the page that the on-screen keyboard leaves visible, and their bodies scroll.
+Both dialogs stay inside the part of the page that the on-screen keyboard leaves visible, and their bodies scroll. While a post or Support message is sending, neither dialog closes: Escape, Close and Cancel wait for the answer, so the draft is never lost.
 
 ## Give the dialogs the real client
 
