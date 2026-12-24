@@ -59,7 +59,7 @@ export function createFakeClient({
       replyEmails.delete(postId);
       return { kind: "stopped" };
     },
-    sendToSupport: async () => (client.nextAnswer === "failed" ? { kind: "failed" } : { kind: "sent" }),
+    sendToSupport: async () => (client.nextAnswer === "failed" ? { kind: "failed" } : { kind: "sent", mailed: true }),
   };
   return client;
 }

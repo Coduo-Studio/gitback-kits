@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { MAX_DETAILS_LENGTH } from "./feedback-dialog";
-import { createGitbackKitClient } from "./gitback-client";
-import { localStorageGitbackStorage } from "./storage";
+import { createGitbackKitClient, signOutOfGitback } from "./gitback-client";
+import { JsdomFormRequest } from "./jsdom-form-request";
+import { localStorageGitbackStorage, REPLY_EMAIL_STORAGE_KEY } from "./storage";
 
 const KEY = "pk_test_board";
 const INSTALL_ID = "install-1";
@@ -16,20 +17,6 @@ const NO_MATCHES = { status: 200, body: { matches: [] } };
 
 type Answer = { status: number; body: unknown };
 type Answers = Record<string, Answer>;
-
-class JsdomFormRequest {
-  readonly method: string;
-  readonly headers: Headers;
-  readonly body: unknown;
-  constructor(
-    readonly url: string,
-    init: RequestInit,
-  ) {
-    this.method = init.method ?? "GET";
-    this.headers = new Headers(init.headers);
-    this.body = init.body;
-  }
-}
 
 function sentBody(body: unknown): unknown {
   if (body instanceof FormData) return Object.fromEntries(body);
@@ -82,6 +69,35 @@ describe("the real client", () => {
     await expect(client.findMatches("dark")).rejects.toThrow("Refused");
     await expect(client.vote("D_9")).rejects.toThrow("Refused");
     await expect(client.removeVote("D_9")).rejects.toThrow("Refused");
+  });
+
+  test("WEB-08 a refused match search or Vote keeps its reason for the app's own code", async () => {
+    const { client } = kitClient({
+      "GET /feedback/matches": refused(403),
+      "POST /votes": refused(429),
+      "DELETE /votes": refused(404),
+    });
+    await expect(client.findMatches("dark")).rejects.toMatchObject({ reason: "unpublished" });
+    await expect(client.vote("D_9")).rejects.toMatchObject({ reason: "capped" });
+    await expect(client.removeVote("D_9")).rejects.toMatchObject({ reason: "no-item" });
+  });
+
+  test.each([true, false])("WEB-08 a sent Support message says whether its mail went out (mailed: %s)", async (mailed) => {
+    const { client } = kitClient({ "POST /support": { status: 201, body: { status: "sent", mailed } } });
+    expect(await client.sendToSupport({ message: "Help", email: "maya@example.com" })).toEqual({ kind: "sent", mailed });
+  });
+
+  test("KIT-01 after signing out, the next post has no user id and the last reply email is forgotten", async () => {
+    const { sent, fetch } = stubbedFetch({ "POST /feedback": WRITTEN });
+    const gitback = createGitbackClient({ key: KEY, storage: localStorageGitbackStorage, fetch });
+    await gitback.identify("user-7");
+    window.localStorage.setItem(REPLY_EMAIL_STORAGE_KEY, "maya@example.com");
+
+    await signOutOfGitback(gitback);
+    await createGitbackKitClient(gitback).post({ type: "feature", title: "Hi" });
+
+    expect(sent.map(({ body }) => body)).toEqual([{ kind: "feature", title: "Hi", installId: INSTALL_ID }]);
+    expect(window.localStorage.getItem(REPLY_EMAIL_STORAGE_KEY)).toBeNull();
   });
 
   test("WEB-08 Vote and taking it back answer the server's own count, web and app Votes together", async () => {

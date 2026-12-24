@@ -92,6 +92,7 @@ export function createFakeClient() {
     },
     installId: async () => "install-1",
     identify: async () => undefined,
+    signOut: async () => undefined,
   };
 
   return { board, client };

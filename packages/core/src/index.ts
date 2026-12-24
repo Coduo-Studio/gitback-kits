@@ -7,6 +7,7 @@ export const DEFAULT_BASE_URL = "https://gitback.us/api/v1";
 export const INSTALL_ID_STORAGE_KEY = "gitback.installId";
 export const USER_ID_STORAGE_KEY = "gitback.userId";
 const API_PREFIX = "/api/v1";
+const NO_USER = "";
 
 export type GitbackStorage = {
   get(key: string): Promise<string | null>;
@@ -220,6 +221,7 @@ export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage, 
     ...operations,
     installId,
     identify: (userId: string) => storage.set(USER_ID_STORAGE_KEY, userId),
+    signOut: () => storage.set(USER_ID_STORAGE_KEY, NO_USER),
   };
 }
 

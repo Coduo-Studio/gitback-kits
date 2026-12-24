@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type { GitbackKitClient, SupportAnswer } from "./client";
 import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
 import { rememberedEmail, rememberEmail } from "./storage";
+import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
 export type SupportDialogProps = {
   open: boolean;
@@ -17,9 +19,15 @@ export type SupportDialogProps = {
 };
 
 export function SupportDialog({ open, onOpenChange, client, email }: SupportDialogProps) {
+  const aboveKeyboard = useAboveKeyboardStyle();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} aria-describedby={undefined} className="gap-0 sm:max-w-[460px]">
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        style={aboveKeyboard}
+        className={cn("gap-0 overflow-y-auto overscroll-contain sm:max-w-[460px]", FIT_ABOVE_KEYBOARD)}
+      >
         <SupportFlow client={client} emailProp={email} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -28,7 +36,8 @@ export function SupportDialog({ open, onOpenChange, client, email }: SupportDial
 
 function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; emailProp?: string; close: () => void }) {
   const [text, setText] = useState("");
-  const [email, setEmail] = useState(() => rememberedEmail(emailProp));
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? rememberedEmail(emailProp);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [emailRefused, setEmailRefused] = useState(false);
   const [failed, setFailed] = useState(false);

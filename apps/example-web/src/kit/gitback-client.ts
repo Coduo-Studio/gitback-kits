@@ -1,10 +1,26 @@
-import { cutWithoutSplittingEmoji, matchQuery, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, type FeedbackMatch, type GitbackClient } from "@gitback/core";
-import type { GitbackKitClient, KitPost } from "./client";
+import {
+  cutWithoutSplittingEmoji,
+  matchQuery,
+  MAX_APP_VERSION_LENGTH,
+  MAX_OS_LENGTH,
+  type FeedbackMatch,
+  type GitbackClient,
+  type GitbackErrorKind,
+} from "@gitback/core";
+import { GitbackKitError, type GitbackKitClient, type KitPost } from "./client";
+import { forgetReplyEmail } from "./storage";
 
 const UNKNOWN_DEVICE = "unknown";
 const BLANK_LINE = "\n\n";
 
 const totalVotes = ({ web, app }: FeedbackMatch["votes"]) => web + app;
+
+const refusal = ({ kind, message }: { kind: GitbackErrorKind; message: string }) => new GitbackKitError(kind, message);
+
+export async function signOutOfGitback(gitback: GitbackClient) {
+  forgetReplyEmail();
+  await gitback.signOut();
+}
 
 export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient {
   const sendPost = ({ type, title, details, image, appVersion = UNKNOWN_DEVICE, os = UNKNOWN_DEVICE }: KitPost) => {
@@ -22,17 +38,17 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
   return {
     findMatches: async (title) => {
       const result = await gitback["feedback-matches"]({ q: matchQuery(title) });
-      if (!result.ok) throw new Error(result.error.message);
+      if (!result.ok) throw refusal(result.error);
       return result.data.matches.map(({ id, title, votes }) => ({ id, title, votes: totalVotes(votes) }));
     },
     vote: async (matchId) => {
       const result = await gitback["votes-post"]({ subjectId: matchId });
-      if (!result.ok) throw new Error(result.error.message);
+      if (!result.ok) throw refusal(result.error);
       return totalVotes(result.data.votes);
     },
     removeVote: async (matchId) => {
       const result = await gitback["votes-delete"]({ subjectId: matchId });
-      if (!result.ok) throw new Error(result.error.message);
+      if (!result.ok) throw refusal(result.error);
       return totalVotes(result.data.votes);
     },
     post: async (post) => {
@@ -52,7 +68,7 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
     },
     sendToSupport: async (message) => {
       const result = await gitback.support(message);
-      return result.ok ? { kind: "sent" } : { kind: "failed", reason: result.error.kind };
+      return result.ok ? { kind: "sent", mailed: result.data.mailed } : { kind: "failed", reason: result.error.kind };
     },
   };
 }
