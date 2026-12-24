@@ -76,7 +76,7 @@ const client = createGitbackKitClient(gitback);
 <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} client={client} />
 ```
 
-Make both once, outside your components. `localStorageGitbackStorage` keeps the install id across reloads. After sign-in, call `gitback.identify(userId)` to send your own user id with each post, Vote and Support message. At sign-out, call `signOutOfGitback(gitback)`: it stops sending the user id and forgets the remembered reply email, so the next person on the device posts as nobody until they sign in.
+Make both once, outside your components. `localStorageGitbackStorage` keeps the install id across reloads. When the browser refuses `localStorage`, it keeps the id in memory until the page reloads, so sending still works. After sign-in, call `gitback.identify(userId)` to send your own user id with each post, Vote and Support message. At sign-out, call `signOutOfGitback(gitback)`: it stops sending the user id and forgets the remembered reply email, so the next person on the device posts as nobody until they sign in.
 
 Support works only on a claimed Board of a private repo with Support on. Anywhere else `sendToSupport` answers `failed` with the reason `support-off`, so leave the Support button out.
 
