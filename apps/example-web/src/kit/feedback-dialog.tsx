@@ -47,23 +47,27 @@ const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Fi
 
 export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogProps) {
   const aboveKeyboard = useAboveKeyboardStyle();
+  const [busy, setBusy] = useState(false);
+  const changeOpen = (next: boolean) => {
+    if (next || !busy) onOpenChange(next);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
         style={aboveKeyboard}
         className={cn("flex flex-col gap-0 sm:max-w-[460px]", FIT_ABOVE_KEYBOARD)}
       >
-        <FeedbackFlow {...flow} close={() => onOpenChange(false)} />
+        <FeedbackFlow {...flow} busy={busy} setBusy={setBusy} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { close: () => void };
+type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { busy: boolean; setBusy: (busy: boolean) => void; close: () => void };
 
-function FeedbackFlow({ client, email, appVersion, os, close }: FlowProps) {
+function FeedbackFlow({ client, email, appVersion, os, busy, setBusy, close }: FlowProps) {
   const [step, setStep] = useState<Step>({ name: "write" });
   const [type, setType] = useState<PostType>("feature");
   const [title, setTitle] = useState("");
@@ -71,7 +75,6 @@ function FeedbackFlow({ client, email, appVersion, os, close }: FlowProps) {
   const [image, setImage] = useState<AttachedImage | null>(null);
   const [imageRefused, setImageRefused] = useState(false);
   const [sendError, setSendError] = useState<SendError | null>(null);
-  const [busy, setBusy] = useState(false);
   const matches = useMatches(client);
   const kind = TYPES.find((t) => t.id === type) ?? TYPES[0]!;
   const searchable = type === "feature";

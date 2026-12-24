@@ -451,6 +451,21 @@ describe("Feedback & Bugs", () => {
     expect(calls.post).toHaveBeenLastCalledWith({ type: "feature", title: "Kind words" });
   });
 
+  test("WEB-06 while a post is sending, Escape, Close and Cancel keep the dialog open, and it shows the sent post", async () => {
+    const { user, calls, onOpenChange } = renderFeedback();
+    const sending = pending<PostAnswer>();
+    calls.post.mockReturnValueOnce(sending.promise);
+    await user.type(title(), "Dark mode");
+    await user.click(send());
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await settle(() => sending.answer({ kind: "written", id: "post-1" }));
+    expect(screen.getByRole("heading", { name: "Feature request sent" })).toBeInTheDocument();
+    expect(calls.post).toHaveBeenCalledExactlyOnceWith({ type: "feature", title: "Dark mode" });
+  });
+
   test("WEB-06 the dialog follows the part of the page the keyboard leaves visible", async () => {
     const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
     vi.stubGlobal("visualViewport", viewport);
@@ -812,7 +827,7 @@ describe("Votes and sending beside the matches", () => {
     expect(calls.post).toHaveBeenCalledTimes(1);
   });
 
-  test("WEB-03 while Send mine anyway is in flight a Vote press and Done do nothing, and X still closes", async () => {
+  test("WEB-03 while Send mine anyway is in flight a Vote press, Done and X do nothing", async () => {
     const { user, calls, onOpenChange } = renderFeedback({ matches: () => SAMPLE_MATCHES });
     calls.post.mockReturnValueOnce(pending<PostAnswer>().promise);
     await typeAndFind(user);
@@ -823,7 +838,7 @@ describe("Votes and sending beside the matches", () => {
     expect(calls.removeVote).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
     expect(calls.post).toHaveBeenCalledTimes(1);
   });
 });
