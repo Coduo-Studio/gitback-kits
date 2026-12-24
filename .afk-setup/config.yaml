@@ -109,3 +109,6 @@ roles:
   fixer:
     always: [karpathy-guidelines, coduo-no-comments]
     offer: [diagnosing-bugs]
+
+land:
+  ownerApproval: delegated
