@@ -42,11 +42,16 @@ The pictures are in `apps/example-web/test-results/pictures`, named by state and
 
 ## Copy into your app
 
-- `src/kit/` except `fake-client.ts` and the tests.
-- `packages/core`, which the kit imports as `@gitback/core`. It is not on npm yet.
-- Your own shadcn `dialog`, `button`, `textarea` and `input` from `src/components/ui/`.
+- `src/kit/` except `fake-client.ts`, `jsdom-form-request.ts` and the tests.
+- `packages/core/src` without its tests, into the kit's folder as `gitback-core/`. It is not on npm yet. Change each `@gitback/core` import in the kit to a relative import of `./gitback-core/index.ts`.
+- Add `openapi-fetch` (0.17.0), which the copied core imports, and `lucide-react`.
+- Your own shadcn `dialog`, `button`, `textarea` and `input` from `src/components/ui/`, and `cn`.
 
-Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. Both dialogs remember the last reply email in `localStorage` under `gitback.replyEmail`, and each fills its email field with it. `email` fills the field when nothing is stored.
+Core ends its own imports in `.ts`, which compiles only with `allowImportingTsExtensions`. If your `tsconfig.json` does not set it, drop the endings in the copy.
+
+To test the dialogs with the real client under jsdom, copy `jsdom-form-request.ts` with your tests and stub `Request` with it, as `gitback-client.test.tsx` does: Node's `Request` refuses jsdom's `FormData`, so a post with an image fails without it.
+
+Render `<FeedbackDialog open onOpenChange client appVersion os email? />` and `<SupportDialog open onOpenChange client email? />`. Both dialogs remember the last reply email in `localStorage` under `gitback.replyEmail`, and each fills its email field with it. `email` fills the field when nothing is stored, including an `email` that arrives after the dialog opens, until the End User edits the field.
 
 ## Feedback & Bugs
 
@@ -56,7 +61,7 @@ For a feature request the dialog searches for matches while the End User types: 
 
 After a post is sent or held, the dialog shows its title and "Email for replies". Sent also has View post when the answer carries a `url`. Save saves the address for that post and remembers it; Stop emails takes it off the post, and the address stays remembered for the next one. Done saves an address the End User edited, but never one that was only filled in. Escape closes without saving.
 
-The dialog stays inside the part of the page that the on-screen keyboard leaves visible, and its body scrolls.
+Both dialogs stay inside the part of the page that the on-screen keyboard leaves visible, and their bodies scroll.
 
 ## Give the dialogs the real client
 
@@ -71,7 +76,7 @@ const client = createGitbackKitClient(gitback);
 <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} client={client} />
 ```
 
-Make both once, outside your components. `localStorageGitbackStorage` keeps the install id across reloads. After sign-in, call `gitback.identify(userId)` to send your own user id with each post, Vote and Support message.
+Make both once, outside your components. `localStorageGitbackStorage` keeps the install id across reloads. After sign-in, call `gitback.identify(userId)` to send your own user id with each post, Vote and Support message. At sign-out, call `signOutOfGitback(gitback)`: it stops sending the user id and forgets the remembered reply email, so the next person on the device posts as nobody until they sign in.
 
 Support works only on a claimed Board of a private repo with Support on. Anywhere else `sendToSupport` answers `failed` with the reason `support-off`, so leave the Support button out.
 
@@ -84,6 +89,6 @@ Support works only on a claimed Board of a private repo with Support on. Anywher
 - `post({ type, title, details?, image?, appVersion?, os? })` answers `{ kind: "written", id, url? }`, `{ kind: "held", id }`, `{ kind: "dropped" }` or `{ kind: "failed", reason? }`. The real client sends a feature request or feedback as `title` and `body`, and a bug as one text: the title, a blank line and the details. `appVersion` and `os` come only with a bug; the real client cuts them to the 50 and 100 characters the API takes. A rejected promise counts as failed.
 - `saveEmail({ postId, email })` saves the address that gets the replies to a sent or held post, and answers `{ kind: "saved" }` or `{ kind: "failed", reason? }`. `postId` is the `id` that `post` answered.
 - `stopEmails(postId)` takes the address off the post, and answers `{ kind: "stopped" }` or `{ kind: "failed", reason? }`. A rejected promise from either counts as failed.
-- `sendToSupport({ message, email })` answers `{ kind: "sent" }` or `{ kind: "failed", reason? }`.
+- `sendToSupport({ message, email })` answers `{ kind: "sent", mailed }` or `{ kind: "failed", reason? }`. `mailed: false` means the thread is open but the mail with its link did not go out. The dialog shows the same screen for both.
 
-Both dialogs check the email with `isEmail` from `@gitback/core` before they send it. The dialogs show one line for every failure. `reason` is for your own code: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.
+Both dialogs check the email with `isEmail` from `@gitback/core` before they send it. The dialogs show one line for every failure. `reason` is for your own code, and the real client's `findMatches`, `vote` and `removeVote` reject with a `GitbackKitError` that carries it: `unauthorized` is a wrong key, `capped` is the limit, `support-off` is Support turned off; the rest are `GitbackErrorKind` in `@gitback/core`.

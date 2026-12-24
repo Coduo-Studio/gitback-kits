@@ -21,8 +21,11 @@ type EmailProblem = keyof typeof EMAIL_PROBLEM_LINES;
 type SentStepProps = { client: GitbackKitClient; heading: string; post: SentPost; emailProp?: string; close: () => void };
 
 export function SentStep({ client, heading, post, emailProp, close }: SentStepProps) {
-  const [filledIn, setFilledIn] = useState(() => rememberedEmail(emailProp));
-  const [email, setEmail] = useState(filledIn);
+  const [submitted, setSubmitted] = useState(false);
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const offered = rememberedEmail(emailProp);
+  const filledIn = submitted ? "" : offered;
+  const email = typedEmail ?? offered;
   const [savedEmail, setSavedEmail] = useState<string | null>(null);
   const [problem, setProblem] = useState<EmailProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +67,7 @@ export function SentStep({ client, heading, post, emailProp, close }: SentStepPr
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || typed === "") return;
-    setFilledIn("");
+    setSubmitted(true);
     if (await save()) setSavedEmail(typed);
   };
 

@@ -16,6 +16,14 @@ export function rememberedEmail(fallback = ""): string {
   }
 }
 
+export function forgetReplyEmail() {
+  try {
+    window.localStorage.removeItem(REPLY_EMAIL_STORAGE_KEY);
+  } catch (refusal) {
+    console.warn(EMAIL_NOT_REMEMBERED_WARNING, refusal);
+  }
+}
+
 export function rememberEmail(email: string) {
   if (email.trim() === "") return;
   try {

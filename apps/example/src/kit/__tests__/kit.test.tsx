@@ -123,6 +123,17 @@ test("identify through useGitback stores the user id through the core client", a
   expect(identify).toHaveBeenCalledWith("user-7");
 });
 
+test("signOut through useGitback stops sending the user id through the core client", async () => {
+  const signOut = jest.fn(async () => undefined);
+  jest.mocked(createGitbackClient).mockReturnValue({ signOut } as unknown as ReturnType<typeof createGitbackClient>);
+  const { result } = await renderHook(() => useGitback(), {
+    wrapper: ({ children }) => <GitbackProvider publishableKey="pk_test">{children}</GitbackProvider>,
+  });
+
+  await result.current.signOut();
+  expect(signOut).toHaveBeenCalledTimes(1);
+});
+
 test("useGitback outside a GitbackProvider throws", async () => {
   jest.spyOn(console, "error").mockImplementation(() => undefined);
   function Orphan() {

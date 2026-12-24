@@ -181,6 +181,26 @@ describe("createGitbackClient", () => {
     for (const body of bodies) expect(body).toMatchObject({ installId, userId: "user-7" });
   });
 
+  test("KIT-01 after signOut, the next post goes without the last user id and keeps the install id", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post(`${FAKE_ORIGIN}/api/v1/feedback`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ id: "D_1", status: "written" }, { status: 201 });
+      }),
+    );
+    const storage = memoryStorage();
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage });
+    const installId = await client.installId();
+    await client.identify("user-7");
+
+    await client.signOut();
+    await client.feedback({ title: "Hi" });
+
+    expect(bodies).toEqual([{ title: "Hi", installId }]);
+    expect(storage.values.get(USER_ID_STORAGE_KEY)).toBeFalsy();
+  });
+
   test("a storage failure while reading the install id comes back as a storage result, not a throw", async () => {
     const broken = { get: async () => Promise.reject(new Error("Keychain locked")), set: async () => undefined };
     const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: broken });

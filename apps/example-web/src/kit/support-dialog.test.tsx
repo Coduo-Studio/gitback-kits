@@ -17,7 +17,10 @@ function renderSupport({ nextAnswer = "sent" as NextAnswer, email }: { nextAnswe
   return { client, sendToSupport, onOpenChange, user, view };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const message = () => screen.getByRole("textbox", { name: "Message" });
 const emailField = () => screen.getByRole("textbox", { name: "Your email" });
@@ -136,5 +139,32 @@ describe("Support", () => {
     expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
     expect(sendToSupport).toHaveBeenCalledTimes(1);
     expect(warned).toHaveBeenCalledWith(EMAIL_NOT_REMEMBERED_WARNING, refusal);
+  });
+
+  test("WEB-05 an email that arrives after the dialog opens fills the field, until I edit it", async () => {
+    const { user, view, client, onOpenChange, sendToSupport } = renderSupport();
+    const rerender = (email: string) => view.rerender(<SupportDialog open onOpenChange={onOpenChange} client={client} email={email} />);
+    expect(emailField()).toHaveValue("");
+    rerender("maya@example.com");
+    expect(emailField()).toHaveValue("maya@example.com");
+    await user.clear(emailField());
+    await user.type(emailField(), "sam@example.com");
+    rerender("lee@example.com");
+    expect(emailField()).toHaveValue("sam@example.com");
+    expect(sendToSupport).not.toHaveBeenCalled();
+  });
+
+  test("WEB-05 the dialog follows the part of the page the keyboard leaves visible", () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    const { sendToSupport } = renderSupport();
+    const visible = () => ["--visible-height", "--visible-top"].map((name) => screen.getByRole("dialog").style.getPropertyValue(name));
+    expect(visible()).toEqual(["800px", "0px"]);
+    act(() => {
+      Object.assign(viewport, { height: 410, offsetTop: 60 });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    expect(visible()).toEqual(["410px", "60px"]);
+    expect(sendToSupport).not.toHaveBeenCalled();
   });
 });

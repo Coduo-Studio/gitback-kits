@@ -13,6 +13,7 @@ export type GitbackApi = {
   openFeatureRequest: () => void;
   openSupport: () => void;
   identify: (userId: string) => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
 export const GitbackContext = createContext<{ api: GitbackApi; client: GitbackClient } | null>(null);

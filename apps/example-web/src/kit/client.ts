@@ -15,6 +15,16 @@ export type KitPost = {
 
 export type FailedAnswer = { kind: "failed"; reason?: GitbackErrorKind };
 
+export class GitbackKitError extends Error {
+  constructor(
+    readonly reason: GitbackErrorKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = "GitbackKitError";
+  }
+}
+
 export type PostAnswer =
   | { kind: "written"; id: string; url?: string }
   | { kind: "held"; id: string }
@@ -29,7 +39,7 @@ export type StopEmailsAnswer = { kind: "stopped" } | FailedAnswer;
 
 export type SupportMessage = { message: string; email: string };
 
-export type SupportAnswer = { kind: "sent" } | FailedAnswer;
+export type SupportAnswer = { kind: "sent"; mailed: boolean } | FailedAnswer;
 
 export type GitbackKitClient = {
   findMatches(title: string): Promise<KitMatch[]>;

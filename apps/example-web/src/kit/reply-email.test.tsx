@@ -255,4 +255,22 @@ describe("the remembered address", () => {
     expect([...client.replyEmails]).toEqual([[FIRST_POST_ID, MAYA]]);
     expect(warned).toHaveBeenCalledWith(EMAIL_NOT_REMEMBERED_WARNING, refusal);
   });
+
+  test("WEB-06 an email that arrives after the post is sent fills the field, and Done does not save it", async () => {
+    const client = createFakeClient();
+    const saveEmail = vi.spyOn(client, "saveEmail");
+    const onOpenChange = vi.fn();
+    const dialog = (email?: string) => (
+      <FeedbackDialog open onOpenChange={onOpenChange} client={client} email={email} appVersion="1.4.2" os="macOS 27.2" />
+    );
+    const view = render(dialog());
+    const user = userEvent.setup();
+    await sendPost(user);
+    expect(emailField()).toHaveValue("");
+    view.rerender(dialog(MAYA));
+    expect(emailField()).toHaveValue(MAYA);
+    await user.click(button("Done"));
+    expect(saveEmail).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });
