@@ -158,7 +158,7 @@ All in points on the 402 × 874 frame. R is the `radius` token (22 by default).
   with Save inside its right end (16 semibold `accent`; `muted` at 50% until the email is valid).
 - Saved, stacked, 16 under the divider: "Replies go to" 15/20 in `muted`; 2 under it the email, 17/24 in `text`,
   wrapping anywhere; 12 under that a Stop emails pill, left-aligned with View post.
-- Support sent: one 17/24 line, "We'll reply to {email}."
+- Support sent: one 17/24 line, "We'll reply to {email}." When the confirmation mail did not go out (`mailed: false`), the line goes on: "We couldn't email you a confirmation."
 
 **Tallest case**: board 10 with a two-line title is 482 high, which is exactly the room between
 the top limit and the keyboard on this frame. Past that, the match rows scroll.

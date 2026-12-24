@@ -65,3 +65,15 @@ test("SUP-02 Support has no details and no screenshot, and its fields stop at th
   expect(screen.getByLabelText("Message")).toHaveProp("maxLength", MAX_SUPPORT_MESSAGE_LENGTH);
   expect(screen.getByLabelText("Your email")).toHaveProp("maxLength", MAX_EMAIL_LENGTH);
 });
+
+test("SUP-02 when the confirmation mail did not go out, Support still says Message sent and says so", async () => {
+  const { board, user } = await openSupport();
+  board.supportMailed = false;
+  await typeMessage(MESSAGE);
+  await typeEmail(EMAIL);
+  await press(user, "Send");
+
+  expect(await screen.findByRole("header", { name: "Message sent" })).toBeOnTheScreen();
+  expect(screen.getByText(`We'll reply to ${EMAIL}. We couldn't email you a confirmation.`)).toBeOnTheScreen();
+  expect(board.supportMessages).toEqual([{ message: MESSAGE, email: EMAIL }]);
+});

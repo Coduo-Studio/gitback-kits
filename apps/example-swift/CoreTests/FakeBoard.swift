@@ -32,6 +32,7 @@ actor FakeBoard {
   private var voters: [String: Set<String>] = [:]
   private var postsMade = 0
   private var postStatus = "written"
+  private var supportMailed = true
   private var failingStatus: Int?
   private var rawAnswer: String?
   private var isOffline = false
@@ -44,6 +45,7 @@ actor FakeBoard {
   }
 
   func answerPosts(as status: String) { postStatus = status }
+  func answerSupport(mailed: Bool) { supportMailed = mailed }
   func fail(with status: Int?) { failingStatus = status }
   func answer(raw: String) { rawAnswer = raw }
   func goOffline(_ offline: Bool = true) { isOffline = offline }
@@ -106,7 +108,7 @@ actor FakeBoard {
     switch (call.method, call.path) {
     case ("POST", "/api/v1/feedback"): return try saved(as: "FeedbackResponse")
     case ("POST", "/api/v1/bugs"): return try saved(as: "BugResponse")
-    case ("POST", "/api/v1/support"): return try checked(201, ["status": "sent", "mailed": true], as: "SupportResponse")
+    case ("POST", "/api/v1/support"): return try checked(201, ["status": "sent", "mailed": supportMailed], as: "SupportResponse")
     case (_, "/api/v1/votes"): return try vote(call) ?? error(404)
     default:
       let post = call.fields["postId"] ?? ""

@@ -77,8 +77,10 @@ export const sendBug = (client: GitbackClient, draft: Draft) =>
     client.bugs({ text: wholeText(title, details), appVersion: appVersion(), os: osName(), ...attachment }),
   );
 
-export async function sendSupport(client: GitbackClient, draft: { message: string; email: string }): Promise<{ email: string } | FailedSend> {
+export type SentSupport = { email: string; mailed: boolean };
+
+export async function sendSupport(client: GitbackClient, draft: { message: string; email: string }): Promise<SentSupport | FailedSend> {
   const email = draft.email.trim();
   const result = await client.support({ message: draft.message.trim(), email });
-  return result.ok ? { email } : failed(failureOf(result.error));
+  return result.ok ? { email, mailed: result.data.mailed } : failed(failureOf(result.error));
 }

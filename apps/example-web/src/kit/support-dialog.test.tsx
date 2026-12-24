@@ -167,4 +167,14 @@ describe("Support", () => {
     expect(visible()).toEqual(["410px", "60px"]);
     expect(sendToSupport).not.toHaveBeenCalled();
   });
+
+  test("WEB-05 when the confirmation mail did not go out, it still says Message sent and says so", async () => {
+    const { user, sendToSupport } = renderSupport({ email: "maya@example.com" });
+    sendToSupport.mockResolvedValueOnce({ kind: "sent", mailed: false });
+    await user.type(message(), "Help");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
+    expect(screen.getByText("We’ll reply to maya@example.com. We couldn’t email you a confirmation.")).toBeInTheDocument();
+    expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
+  });
 });

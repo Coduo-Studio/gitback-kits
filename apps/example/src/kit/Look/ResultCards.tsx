@@ -76,11 +76,13 @@ export function PostCard({ client, post, animateNextChange, errorStyle }: PostCa
   );
 }
 
-export function SupportSentCard({ email }: { email: string }) {
+const NOT_MAILED_LINE = " We couldn't email you a confirmation.";
+
+export function SupportSentCard({ email, mailed }: { email: string; mailed: boolean }) {
   const { colors, fontFamily } = useTheme();
   return (
     <Well title="Message sent">
-      <Text style={[styles.reply, { color: colors.text, fontFamily }]}>{`We'll reply to ${email}.`}</Text>
+      <Text style={[styles.reply, { color: colors.text, fontFamily }]}>{`We'll reply to ${email}.${mailed ? "" : NOT_MAILED_LINE}`}</Text>
     </Well>
   );
 }

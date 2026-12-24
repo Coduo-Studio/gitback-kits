@@ -86,8 +86,9 @@ struct GitbackClient: Sendable {
     return try await receipt(for: request("POST", "bugs", fields, screenshot: screenshot))
   }
 
-  func contactSupport(message: String, email: String) async throws(GitbackFailure) {
-    _ = try await send(request("POST", "support", ["message": message, "email": email]))
+  @discardableResult
+  func contactSupport(message: String, email: String) async throws(GitbackFailure) -> Bool {
+    try await answer(to: request("POST", "support", ["message": message, "email": email]), as: SupportAnswer.self).mailed
   }
 
   func addEmail(_ email: String, toPost postId: String) async throws(GitbackFailure) {
@@ -170,6 +171,10 @@ struct GitbackClient: Sendable {
 
   private struct MatchesAnswer: Decodable {
     let matches: [GitbackMatch]
+  }
+
+  private struct SupportAnswer: Decodable {
+    let mailed: Bool
   }
 
   private struct VoteAnswer: Decodable {

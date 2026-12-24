@@ -20,7 +20,7 @@ export function SupportModal({ client, onClose }: { client: GitbackClient; onClo
     <Shell motion={motion} locked={sending}>
       {sent ? (
         <>
-          <SupportSentCard email={sent.email} />
+          <SupportSentCard email={sent.email} mailed={sent.mailed} />
           <Footer>
             <PrimaryPill label="Done" onPress={motion.close} />
           </Footer>

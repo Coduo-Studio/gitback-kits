@@ -17,7 +17,7 @@ struct GitbackPost: Equatable {
 
 enum GitbackResult: Equatable {
   case post(GitbackPost)
-  case supportSent(email: String)
+  case supportSent(email: String, mailed: Bool)
 }
 
 @MainActor
@@ -235,8 +235,8 @@ final class GitbackForm {
     switch action {
     case .support:
       let email = Self.trimmed(supportEmail)
-      try await client.contactSupport(message: draft.trimmedTitle, email: email)
-      return .supportSent(email: email)
+      let mailed = try await client.contactSupport(message: draft.trimmedTitle, email: email)
+      return .supportSent(email: email, mailed: mailed)
     case .bug:
       receipt = try await client.reportBug(draft.whole, screenshot: screenshot)
     case .feedback, .request:
