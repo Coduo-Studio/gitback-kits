@@ -347,11 +347,25 @@ struct GitbackFormTests {
     form.supportEmail = "sam@example.com "
     #expect(form.canSend)
     await form.send()
-    #expect(form.result == .supportSent(email: "sam@example.com"))
+    #expect(form.result == .supportSent(email: "sam@example.com", mailed: true))
     #expect(await board.calls.map { $0.fields["message"] } == ["It is missing"])
     #expect(await board.contractProblems == [])
     form.title = "One more thing"
     #expect(form.result == nil)
+  }
+
+  @Test("SWIFT-03 when the confirmation mail did not go out, Support still shows Message sent and says so")
+  func supportNotMailed() async {
+    await board.answerSupport(mailed: false)
+    let form = form(.support)
+    form.title = "It is missing"
+    form.supportEmail = "sam@example.com"
+    await form.send()
+    #expect(form.result == .supportSent(email: "sam@example.com", mailed: false))
+    #expect(
+      GitbackWords.supportSentLine("sam@example.com", mailed: false)
+        == "We'll reply to sam@example.com. We couldn't email you a confirmation.")
+    #expect(await board.contractProblems == [])
   }
 
   @Test("SWIFT-03 details and a screenshot from another action stay out of a Support message and wait for the next bug")
@@ -374,7 +388,7 @@ struct GitbackFormTests {
     await held.finish(photo)
     await load?.value
     form.title = " "
-    #expect(form.result == .supportSent(email: "sam@example.com"), "the card stays until something is typed")
+    #expect(form.result == .supportSent(email: "sam@example.com", mailed: true), "the card stays until something is typed")
     form.action = .bug
     #expect(form.result == nil && form.title == " ")
     #expect(form.details == "Only with flash" && form.screenshot == photo)

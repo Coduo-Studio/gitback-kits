@@ -12,7 +12,7 @@ struct GitbackWordsTests {
         GitbackWords.held, GitbackWords.messageSent, GitbackWords.viewPost, GitbackWords.repliesGoTo,
         GitbackWords.stopEmails, GitbackWords.refused, GitbackWords.overLimit, GitbackWords.offline,
         GitbackWords.vote(14), GitbackWords.voted(15), GitbackWords.voteLabel("{title}"),
-        GitbackWords.takeBackVoteLabel("{title}"), GitbackWords.wellReplyTo("{email}"),
+        GitbackWords.takeBackVoteLabel("{title}"), GitbackWords.wellReplyTo("{email}"), GitbackWords.notMailed,
       ]
     for word in words {
       #expect(modals.contains(word), "\(word) is not in the design")

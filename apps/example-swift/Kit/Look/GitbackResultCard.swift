@@ -10,9 +10,9 @@ struct GitbackResultCard: View {
   var body: some View {
     switch result {
     case .post(let post): postCard(post)
-    case .supportSent(let email):
+    case .supportSent(let email, let mailed):
       GitbackWell(title: GitbackWords.messageSent) {
-        Text(GitbackWords.wellReplyTo(email))
+        Text(GitbackWords.supportSentLine(email, mailed: mailed))
           .gitbackText(.message)
           .foregroundStyle(theme.text)
           .padding(.top, 14)

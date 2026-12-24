@@ -34,6 +34,10 @@ enum GitbackWords {
   static func voteLabel(_ title: String) -> String { "Vote on \(title)" }
   static func takeBackVoteLabel(_ title: String) -> String { "Take back Vote on \(title)" }
   static func wellReplyTo(_ email: String) -> String { "We'll reply to \(email)." }
+  static let notMailed = "We couldn't email you a confirmation."
+  static func supportSentLine(_ email: String, mailed: Bool) -> String {
+    mailed ? wellReplyTo(email) : "\(wellReplyTo(email)) \(notMailed)"
+  }
 
   static func title(of action: GitbackAction) -> String {
     switch action {

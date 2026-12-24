@@ -11,7 +11,7 @@ import { useContentMotion } from "../Look/motion";
 import { PostCard, SupportSentCard } from "../Look/ResultCards";
 import { useTheme, wellRadius } from "../Look/theme";
 import { useMatches } from "../matches";
-import { FAILURE_LINES, fitsAction, sendBug, sendFeedback, sendRequest, sendSupport, type Draft, type FailedSend, type SavedPost } from "../posts";
+import { FAILURE_LINES, fitsAction, sendBug, sendFeedback, sendRequest, sendSupport, type Draft, type FailedSend, type SavedPost, type SentSupport } from "../posts";
 import { chooseScreenshot, type Screenshot } from "../screenshot";
 import { useSending } from "../sending";
 import { Composer } from "./Composer";
@@ -24,7 +24,7 @@ const ABOVE_KEYBOARD = 8;
 const ABOVE_BOTTOM_EDGE = 42;
 const SHRINKS_BEFORE_THE_COMPOSER = 1000;
 
-type Sent = SavedPost | { email: string };
+type Sent = SavedPost | SentSupport;
 
 const SEND = {
   feedback: sendFeedback,
@@ -106,7 +106,7 @@ function Page({ capturedScreenshot = null, onBack, style, tabs, tab, onSelect }:
         {sent ? (
           <ScrollView keyboardShouldPersistTaps="always" alwaysBounceVertical={false} style={[styles.result, { borderRadius: wellRadius(theme) }]}>
             {"email" in sent ? (
-              <SupportSentCard email={sent.email} />
+              <SupportSentCard email={sent.email} mailed={sent.mailed} />
             ) : (
               <PostCard key={sent.id} client={client} post={sent} animateNextChange={motion.animateNextChange} errorStyle={styles.replyError} />
             )}

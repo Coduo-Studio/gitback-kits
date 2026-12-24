@@ -21,13 +21,14 @@ enum ScreenState: String, CaseIterable, Sendable {
   case overLimit = "over-limit"
   case offline
   case supportSent = "support-sent"
+  case supportNotMailed = "support-not-mailed"
 
   var isKeyboardUp: Bool {
     switch self {
     case .feedbackEmpty, .feedbackFilled, .bugEmpty, .bugFilled, .requestLoading, .requestMatches, .requestVoted,
       .supportEmpty, .supportFilled, .postedTypingEmail:
       true
-    case .sending, .posted, .emailSaved, .held, .refused, .overLimit, .offline, .supportSent: false
+    case .sending, .posted, .emailSaved, .held, .refused, .overLimit, .offline, .supportSent, .supportNotMailed: false
     }
   }
 
@@ -36,7 +37,7 @@ enum ScreenState: String, CaseIterable, Sendable {
     case .feedbackEmpty, .feedbackFilled, .refused: .feedback
     case .bugEmpty, .bugFilled, .sending, .offline, .posted, .postedTypingEmail, .emailSaved, .held: .bug
     case .requestLoading, .requestMatches, .requestVoted, .overLimit: .request
-    case .supportEmpty, .supportFilled, .supportSent: .support
+    case .supportEmpty, .supportFilled, .supportSent, .supportNotMailed: .support
     }
   }
 
@@ -47,6 +48,7 @@ enum ScreenState: String, CaseIterable, Sendable {
     case .refused: .refusing
     case .overLimit: .overLimit
     case .offline: .offline
+    case .supportNotMailed: .notMailing
     default: .posting
     }
   }
@@ -90,7 +92,7 @@ enum ScreenState: String, CaseIterable, Sendable {
     case .overLimit:
       try await findMatches(form)
       await form.send()
-    case .supportSent:
+    case .supportSent, .supportNotMailed:
       fillSupport(form)
       await form.send()
     }
@@ -148,11 +150,13 @@ struct DrawnBoard: Sendable {
   static let overLimit = DrawnBoard(postCode: 429)
   static let offline = DrawnBoard(isOffline: true)
   static let silent = DrawnBoard(isSilent: true)
+  static let notMailing = DrawnBoard(supportMailed: false)
 
   var postStatus = "written"
   var postCode = 201
   var isOffline = false
   var isSilent = false
+  var supportMailed = true
 
   var transport: GitbackTransport {
     { request in
@@ -176,6 +180,7 @@ struct DrawnBoard: Sendable {
       ]}
       """
     case "votes": #"{"votes": {"web": 4, "app": 3}}"#
+    case "support": #"{"status": "sent", "mailed": \#(supportMailed)}"#
     default: #"{"id": "p1", "status": "\#(postStatus)", "link": "https://gitback.us/b/your-org/your-repo/12"}"#
     }
   }

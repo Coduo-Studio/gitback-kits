@@ -18,6 +18,7 @@ export function createFakeClient() {
     posts: [] as FeedbackInput[],
     bugs: [] as BugInput[],
     supportMessages: [] as SupportInput[],
+    supportMailed: true,
     emails: new Map<string, string>(),
     searches: [] as string[],
     nextStatus: "written" as Status,
@@ -78,7 +79,7 @@ export function createFakeClient() {
       const failure = failed("support");
       if (failure) return failure;
       board.supportMessages.push(input);
-      return { ok: true, data: { status: "sent", mailed: true } };
+      return { ok: true, data: { status: "sent", mailed: board.supportMailed } };
     },
     roadmap: async () => ({ ok: true, data: { items: [] } }),
     "votes-post": vote("votes-post", true),

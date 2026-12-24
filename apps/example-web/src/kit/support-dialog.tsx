@@ -11,6 +11,8 @@ import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } fr
 import { rememberedEmail, rememberEmail } from "./storage";
 import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
+const NOT_MAILED_LINE = " We couldn’t email you a confirmation.";
+
 export type SupportDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,7 +40,7 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
   const [text, setText] = useState("");
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? rememberedEmail(emailProp);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ to: string; mailed: boolean } | null>(null);
   const [emailRefused, setEmailRefused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,10 +58,11 @@ function SupportFlow({ client, emailProp, close }: { client: GitbackKitClient; e
     setFailed(answer.kind === "failed");
     if (answer.kind === "failed") return;
     rememberEmail(replyTo);
-    setSentTo(replyTo);
+    setSent({ to: replyTo, mailed: answer.mailed });
   };
 
-  if (sentTo !== null) return <DoneStep icon={<CheckIcon />} title="Message sent" line={`We’ll reply to ${sentTo}.`} onDone={close} />;
+  if (sent !== null)
+    return <DoneStep icon={<CheckIcon />} title="Message sent" line={`We’ll reply to ${sent.to}.${sent.mailed ? "" : NOT_MAILED_LINE}`} onDone={close} />;
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-3.5">
