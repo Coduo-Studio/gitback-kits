@@ -67,7 +67,7 @@ export default function App() {
 ## Open a modal
 
 ```tsx
-const { openFeedback, openBugReport, openFeatureRequest, openSupport, identify } = useGitback();
+const { openFeedback, openBugReport, openFeatureRequest, openSupport, identify, signOut } = useGitback();
 ```
 
 - `openFeedback()` opens Send feedback.
@@ -75,6 +75,7 @@ const { openFeedback, openBugReport, openFeatureRequest, openSupport, identify }
 - `openFeatureRequest()` opens Request a feature. While the End User types a title, posts that already ask for it show above it with a Vote button. On an unpublished Board none show, and the request is still sent.
 - `openSupport()` opens Contact support, which needs a message and an email for the reply.
 - `identify(userId)` sends your own user id with each later post, Vote and Support message.
+- `signOut()` stops sending it. Call it from your own sign-out, so the next person on the device posts as nobody until they sign in.
 
 `FeedbackButton`, `BugReportButton`, `FeatureRequestButton` and `SupportButton` are ready-made buttons for the four.
 

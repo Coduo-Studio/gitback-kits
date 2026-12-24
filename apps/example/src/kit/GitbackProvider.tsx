@@ -55,6 +55,7 @@ export function GitbackProvider({ publishableKey, baseUrl, theme, actions = GITB
       openFeatureRequest: () => open({ kind: "request" }),
       openSupport: () => open({ kind: "support" }),
       identify: (userId) => client.identify(userId),
+      signOut: () => client.signOut(),
     };
   }, [client, shownActions]);
   const context = useMemo(() => ({ api, client }), [api, client]);
