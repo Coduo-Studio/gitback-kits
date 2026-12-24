@@ -32,3 +32,7 @@ pnpm run check
 swift test
 pnpm --filter gitback-kits-example ios
 ```
+
+## Before a merge
+
+- Landing: finished work the owner asked for merges into main without asking again (owner's ruling, 2026-12-24), with `afk land <pr>`, once it is reviewed and has passed the checks this file and `.afk-setup/config.yaml` ask for before a merge. Stop and ask on a review blocker, a red check, an epic PR, production data, prices or billing, a path under `oneWayDoors` in `.afk-setup/config.yaml`, or a change to this line or the `land` key.
