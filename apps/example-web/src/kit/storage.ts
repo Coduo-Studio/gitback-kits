@@ -4,15 +4,18 @@ const keptForThisPage = new Map<string, string>();
 
 export const localStorageGitbackStorage: GitbackStorage = {
   get: async (key) => {
+    const kept = keptForThisPage.get(key);
+    if (kept !== undefined) return kept;
     try {
       return window.localStorage.getItem(key);
     } catch {
-      return keptForThisPage.get(key) ?? null;
+      return null;
     }
   },
   set: async (key, value) => {
     try {
       window.localStorage.setItem(key, value);
+      keptForThisPage.delete(key);
     } catch {
       keptForThisPage.set(key, value);
     }
