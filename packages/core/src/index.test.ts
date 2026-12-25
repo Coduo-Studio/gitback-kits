@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { FAKE_BASE_URL, FAKE_ORIGIN, createFakeBoard, memoryStorage } from "../test/fake-board.ts";
 import {
   DEFAULT_BASE_URL,
@@ -15,6 +15,7 @@ import {
   MAX_QUERY_LENGTH,
   MAX_SUPPORT_MESSAGE_LENGTH,
   MAX_TITLE_LENGTH,
+  SEND_TIMEOUT_MS,
   USER_ID_STORAGE_KEY,
   createGitbackClient,
   isEmail,
@@ -225,6 +226,26 @@ describe("createGitbackClient", () => {
     server.use(http.get(`${FAKE_ORIGIN}/api/v1/roadmap`, () => HttpResponse.error()));
     const result = await createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() }).roadmap();
     expect(result).toMatchObject({ ok: false, error: { kind: "network", status: null } });
+  });
+
+  test("answers network and cancels the request when a send stalls past SEND_TIMEOUT_MS", async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      const stalled = (request: Request) => {
+        signals.push(request.signal);
+        return new Promise<Response>(() => {});
+      };
+      const client = createGitbackClient({ key: KEY, storage: memoryStorage(), fetch: stalled });
+      const answer = client.support({ message: "Help", email: "maya@example.com" });
+      await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS - 1);
+      expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await answer).toMatchObject({ ok: false, error: { kind: "network", status: null } });
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("answers server, with the status, for a response the spec does not document", async () => {
