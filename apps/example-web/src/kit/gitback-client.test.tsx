@@ -1,5 +1,5 @@
-import { createGitbackClient, INSTALL_ID_STORAGE_KEY, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, MAX_POST_LENGTH, MAX_QUERY_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
-import { render, screen } from "@testing-library/react";
+import { createGitbackClient, INSTALL_ID_STORAGE_KEY, SEND_TIMEOUT_MS, MAX_APP_VERSION_LENGTH, MAX_OS_LENGTH, MAX_POST_LENGTH, MAX_QUERY_LENGTH, MAX_TITLE_LENGTH } from "@gitback/core";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -166,6 +166,35 @@ describe("the real client", () => {
     const spent = kitClient({ "POST /bugs": refused(429) });
     expect(await wrongKey.client.post({ type: "feedback", title: "Hi" })).toEqual({ kind: "failed", reason: "unauthorized" });
     expect(await spent.client.post({ type: "bug", title: "Hi" })).toEqual({ kind: "failed", reason: "capped" });
+  });
+});
+
+describe("a send with no answer", () => {
+  afterEach(() => vi.useRealTimers());
+
+  test.each([
+    ["Feedback & Bugs", "Title", "Cards jump back"],
+    ["Support", "Message", "Help"],
+  ])("WEB-06 in %s, after SEND_TIMEOUT_MS it says it couldn't send, keeps the draft and closes again", async (opener, field, draft) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.localStorage.setItem(INSTALL_ID_STORAGE_KEY, INSTALL_ID);
+    vi.stubGlobal("Request", JsdomFormRequest);
+    vi.stubGlobal("fetch", (request: Request) =>
+      request.method === "GET" ? Promise.resolve(Response.json(NO_MATCHES.body)) : new Promise<Response>(() => {}),
+    );
+    render(<App gitbackKey={KEY} />);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: opener }));
+    await user.type(screen.getByRole("textbox", { name: field }), draft);
+    if (opener === "Support") await user.type(screen.getByRole("textbox", { name: "Your email" }), "maya@example.com");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS));
+    expect(await screen.findByText("Couldn't send. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: field })).toHaveValue(draft);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 

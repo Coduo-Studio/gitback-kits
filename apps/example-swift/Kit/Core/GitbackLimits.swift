@@ -8,6 +8,7 @@ enum GitbackLimits {
   static let matchQuery = 500
   static let appVersion = 50
   static let shownMatches = 3
+  static let sendTimeout: TimeInterval = 30
 
   static func isEmail(_ text: String) -> Bool {
     text.utf16.count <= email

@@ -140,6 +140,18 @@ struct GitbackClientTests {
     await expectEveryCall(of: client, toFailWith: .offline)
   }
 
+  @Test func everyCallGivesUpWhenTheServerIsSilentForTheSendTimeout() async {
+    let sent = SentRequests()
+    let silent = GitbackClient(key: FakeBoard.key, defaults: storage.defaults) { request in
+      await sent.add(request)
+      throw URLError(.timedOut)
+    }
+    await expectEveryCall(of: silent, toFailWith: .offline)
+    let timeouts = await sent.requests.map(\.timeoutInterval)
+    #expect(!timeouts.isEmpty)
+    #expect(timeouts.allSatisfy { $0 == GitbackLimits.sendTimeout })
+  }
+
   @Test func anAnswerThatCannotBeReadIsAServerFailure() async {
     await board.answer(raw: "<html>")
     #expect(await post(client) == .server)
@@ -177,5 +189,13 @@ struct GitbackClientTests {
     #expect(
       await failure { () throws(GitbackFailure) in try await client.addEmail("sam@example.com", toPost: "p1") } == expected)
     #expect(await failure { () throws(GitbackFailure) in try await client.removeEmail(fromPost: "p1") } == expected)
+  }
+}
+
+private actor SentRequests {
+  private(set) var requests: [URLRequest] = []
+
+  func add(_ request: URLRequest) {
+    requests.append(request)
   }
 }

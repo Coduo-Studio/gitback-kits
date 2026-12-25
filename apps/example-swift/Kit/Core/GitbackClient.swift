@@ -126,6 +126,7 @@ struct GitbackClient: Sendable {
   private func request(_ method: String, _ path: String) -> URLRequest {
     var request = URLRequest(url: baseURL.appending(path: "api/v1/\(path)"))
     request.httpMethod = method
+    request.timeoutInterval = GitbackLimits.sendTimeout
     request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     return request

@@ -71,6 +71,7 @@ export type BugInput = Pick<Schemas["BugRequest"], "text" | "appVersion" | "os" 
 export type SupportInput = Pick<Schemas["SupportRequest"], "message" | "email">;
 export type PostEmailInput = Pick<Schemas["PostEmailRequest"], "postId"> & { email: string };
 
+export const SEND_TIMEOUT_MS = 30_000;
 export const MAX_QUERY_LENGTH = 500;
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_POST_LENGTH = 5000;
@@ -113,10 +114,35 @@ function messageOf(body: unknown, fallback: string): string {
   return fallback;
 }
 
-async function settle<Op extends OperationId>(operationId: Op, request: () => Promise<Settled>): Promise<GitbackResult<Op>> {
+type Send = (signal: AbortSignal) => Promise<Settled>;
+
+class SendTimedOut extends Error {
+  constructor() {
+    super(`No answer after ${SEND_TIMEOUT_MS / 1000} seconds`);
+  }
+}
+
+async function withinSendTimeout(request: Send): Promise<Settled> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const cause = new SendTimedOut();
+      controller.abort(cause);
+      reject(cause);
+    }, SEND_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([request(controller.signal), timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function settle<Op extends OperationId>(operationId: Op, request: Send): Promise<GitbackResult<Op>> {
   let settled: Settled;
   try {
-    settled = await request();
+    settled = await withinSendTimeout(request);
   } catch (cause) {
     return { ok: false, error: { kind: "network", status: null, message: String(cause) } };
   }
@@ -134,7 +160,7 @@ type Identity = { installId: string; userId?: string };
 async function settleIdentified<Op extends OperationId>(
   operationId: Op,
   identity: () => Promise<Identity>,
-  request: (identity: Identity) => Promise<Settled>,
+  request: (identity: Identity, signal: AbortSignal) => Promise<Settled>,
 ): Promise<GitbackResult<Op>> {
   let who: Identity;
   try {
@@ -142,7 +168,7 @@ async function settleIdentified<Op extends OperationId>(
   } catch (cause) {
     return { ok: false, error: { kind: "storage", status: null, message: String(cause) } };
   }
-  return settle(operationId, () => request(who));
+  return settle(operationId, (signal) => request(who, signal));
 }
 
 function serverUrl(baseUrl: string): string {
@@ -188,33 +214,33 @@ export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage, 
 
   const operations = {
     bugs: ({ screenshot, ...fields }: BugInput) =>
-      settleIdentified("bugs", identity, (who) => {
+      settleIdentified("bugs", identity, (who, signal) => {
         const body = { ...fields, ...who, ...(screenshot ? { screenshot } : {}) };
-        return api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => formOf(body) });
+        return api.POST("/api/v1/bugs", { body: body as Schemas["BugRequest"], bodySerializer: () => formOf(body), signal });
       }),
     "feedback-matches": ({ q }: MatchesInput) =>
-      settle("feedback-matches", () => api.GET("/api/v1/feedback/matches", { params: { query: { q } } })),
+      settle("feedback-matches", (signal) => api.GET("/api/v1/feedback/matches", { params: { query: { q } }, signal })),
     feedback: ({ screenshot, ...fields }: FeedbackInput) =>
-      settleIdentified("feedback", identity, (who) => {
+      settleIdentified("feedback", identity, (who, signal) => {
         const body = { ...fields, ...who };
-        if (!screenshot) return api.POST("/api/v1/feedback", { body });
-        return api.POST("/api/v1/feedback", { body, bodySerializer: () => formOf({ ...body, screenshot }) });
+        if (!screenshot) return api.POST("/api/v1/feedback", { body, signal });
+        return api.POST("/api/v1/feedback", { body, bodySerializer: () => formOf({ ...body, screenshot }), signal });
       }),
     "feedback-email-post": ({ postId, email }: PostEmailInput) =>
-      settleIdentified("feedback-email-post", identity, ({ installId }) =>
-        api.POST("/api/v1/feedback/email", { body: { postId, email, installId } }),
+      settleIdentified("feedback-email-post", identity, ({ installId }, signal) =>
+        api.POST("/api/v1/feedback/email", { body: { postId, email, installId }, signal }),
       ),
     "feedback-email-delete": ({ postId }: Pick<PostEmailInput, "postId">) =>
-      settleIdentified("feedback-email-delete", identity, ({ installId }) =>
-        api.DELETE("/api/v1/feedback/email", { body: { postId, installId } }),
+      settleIdentified("feedback-email-delete", identity, ({ installId }, signal) =>
+        api.DELETE("/api/v1/feedback/email", { body: { postId, installId }, signal }),
       ),
-    roadmap: () => settle("roadmap", () => api.GET("/api/v1/roadmap")),
+    roadmap: () => settle("roadmap", (signal) => api.GET("/api/v1/roadmap", { signal })),
     support: ({ message, email }: SupportInput) =>
-      settleIdentified("support", identity, (who) => api.POST("/api/v1/support", { body: { message, email, ...who } })),
+      settleIdentified("support", identity, (who, signal) => api.POST("/api/v1/support", { body: { message, email, ...who }, signal })),
     "votes-post": ({ subjectId }: VoteInput) =>
-      settleIdentified("votes-post", identity, (who) => api.POST("/api/v1/votes", { body: { subjectId, ...who } })),
+      settleIdentified("votes-post", identity, (who, signal) => api.POST("/api/v1/votes", { body: { subjectId, ...who }, signal })),
     "votes-delete": ({ subjectId }: VoteInput) =>
-      settleIdentified("votes-delete", identity, (who) => api.DELETE("/api/v1/votes", { body: { subjectId, ...who } })),
+      settleIdentified("votes-delete", identity, (who, signal) => api.DELETE("/api/v1/votes", { body: { subjectId, ...who }, signal })),
   } satisfies { [Op in OperationId]: (input: never) => Promise<GitbackResult<Op>> };
 
   return {
