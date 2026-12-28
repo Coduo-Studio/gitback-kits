@@ -17,7 +17,7 @@ export default defineConfig({
       testIgnore: STAGING_TESTS,
       use: { viewport: { width: 390, height: 844 }, colorScheme: "dark", hasTouch: true, isMobile: true },
     },
-    { name: "staging", testMatch: STAGING_TESTS, use: { ...WIDE_DARK, baseURL: STAGING_URL } },
+    { name: "staging", testMatch: STAGING_TESTS, use: { ...WIDE_DARK, baseURL: STAGING_URL, trace: "off" } },
   ],
   webServer: [
     {
