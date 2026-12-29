@@ -1,9 +1,12 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { button, detailsField, dragImageOver, emailField, openFeedback, titleField } from "./feedback-page.ts";
 import { takePicture } from "./picture.ts";
+import { STAGING_KEY } from "./servers.ts";
 
 const STAGING_ANSWER_TIMEOUT_MS = 20_000;
 const POSTED_BY = "Sent by apps/example-web/browser-tests/staging.spec.ts.";
+test.skip(!STAGING_KEY, "Set GITBACK_STAGING_KEY to the staging test Board's publishable key.");
+
 const uniqueTitle = (what: string) => `Browser test ${what} ${new Date().toISOString()}`;
 
 const sendAndSeeScreen = async (dialog: Locator, sentOrHeldHeading: string, title: string) => {

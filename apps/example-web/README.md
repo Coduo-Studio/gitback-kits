@@ -32,7 +32,7 @@ pnpm --filter gitback-kits-example-web test:browser --project=staging
 ```
 
 - **Sample data** (`browser-tests/feedback.spec.ts`, `support.spec.ts`) runs at three sizes: wide dark, wide light and phone. It uses the fake client, except the spinner test, which opens the staging example and holds its requests in the browser.
-- **Staging** (`browser-tests/staging.spec.ts`) runs at the wide dark size with the key and server in `apps/staging-board.json`. Each run writes three real posts to that private test Board, with titles that start with "Browser test". The API refuses new posts while 50 held ones wait for the Client, so approve or delete them now and then.
+- **Staging** (`browser-tests/staging.spec.ts`) runs at the wide dark size against `https://staging.gitback.us`, with the private test Board's publishable key in `GITBACK_STAGING_KEY`. Without it these tests are skipped. In CI it is the repository secret `GITBACK_STAGING_KEY`; on your machine, `node scripts/staging-key.mjs mint Coduo-Studio/priv-claimed` in a `sahildave/gitback` checkout prints it, under `infisical run --env staging`. Each run writes three real posts to that private test Board, with titles that start with "Browser test". The API refuses new posts while 50 held ones wait for the Client, so approve or delete them now and then.
 
 Playwright starts both dev servers itself, on ports 5173 and 5174. On your machine it reuses a server already on 5173, so stop one that runs with a key first.
 
