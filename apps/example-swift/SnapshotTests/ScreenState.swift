@@ -180,6 +180,7 @@ struct DrawnBoard: Sendable {
       ]}
       """
     case "votes": #"{"votes": {"web": 4, "app": 3}}"#
+    case "badge": #"{"href": "https://gitback.us/?ref=your-org/your-repo"}"#
     case "support": #"{"status": "sent", "mailed": \#(supportMailed)}"#
     default: #"{"id": "p1", "status": "\#(postStatus)", "link": "https://gitback.us/b/your-org/your-repo/12"}"#
     }

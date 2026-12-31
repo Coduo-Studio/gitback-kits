@@ -18,6 +18,9 @@ enum GitbackWords {
   static let done = "Done"
   static let save = "Save"
 
+  static let poweredBy = "Powered by"
+  static let gitbackName = "Gitback.us"
+
   static let posted = "Posted"
   static let held = "Held for review"
   static let messageSent = "Message sent"

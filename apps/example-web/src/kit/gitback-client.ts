@@ -70,5 +70,10 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
       const result = await gitback.support(message);
       return result.ok ? { kind: "sent", mailed: result.data.mailed } : { kind: "failed", reason: result.error.kind };
     },
+    badgeHref: async () => {
+      const result = await gitback.badge();
+      if (!result.ok) throw refusal(result.error);
+      return result.data.href;
+    },
   };
 }

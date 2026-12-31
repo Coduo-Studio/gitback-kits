@@ -11,6 +11,7 @@ export const SAMPLE_MATCHES: KitMatch[] = [
 
 const MENTIONS_EXPORT = /export|csv|spreadsheet|download|share/i;
 const FAKE_POST_URL = "https://gitback.us";
+export const FAKE_BADGE_HREF = "https://gitback.us/?ref=acme/app";
 
 export type FakeClient = GitbackKitClient & { nextAnswer: NextAnswer; replyEmails: ReadonlyMap<string, string> };
 
@@ -60,6 +61,7 @@ export function createFakeClient({
       return { kind: "stopped" };
     },
     sendToSupport: async () => (client.nextAnswer === "failed" ? { kind: "failed" } : { kind: "sent", mailed: true }),
+    badgeHref: async () => FAKE_BADGE_HREF,
   };
   return client;
 }

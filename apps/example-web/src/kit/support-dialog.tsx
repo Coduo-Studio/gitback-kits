@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { GitbackKitClient, SupportAnswer } from "./client";
-import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { AlertLine, CHECK_EMAIL_LINE, DoneStep, PoweredByGitback, SEND_FAILED_LINE, StepClose, useBadgeHref } from "./parts";
 import { rememberedEmail, rememberEmail } from "./storage";
 import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
@@ -53,6 +53,7 @@ function SupportFlow({
   setBusy: (busy: boolean) => void;
   close: () => void;
 }) {
+  const badgeHref = useBadgeHref(client);
   const [text, setText] = useState("");
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? rememberedEmail(emailProp);
@@ -106,6 +107,7 @@ function SupportFlow({
           {failed ? "Try again" : "Send"}
         </Button>
       </div>
+      {badgeHref && <PoweredByGitback href={badgeHref} className="self-center" />}
       <StepClose />
     </form>
   );

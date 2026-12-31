@@ -17,6 +17,7 @@ import { useSending } from "../sending";
 import { Composer } from "./Composer";
 import { NavigationBar } from "./NavigationBar";
 import { TAB_ORDER, TabBar } from "./TabBar";
+import { PoweredByGitback } from "../Look/PoweredByGitback";
 
 export const COLUMN_TEST_ID = "gitback-column";
 
@@ -113,6 +114,7 @@ function Page({ capturedScreenshot = null, onBack, style, tabs, tab, onSelect }:
           </ScrollView>
         ) : null}
         <MatchRows onPage matches={matches} voted={voted} disabled={sending} onToggleVote={(match) => void toggleVote(match)} />
+        {matches === "none" ? <PoweredByGitback /> : null}
         {tab === "support" && !sent ? (
           <EmailCard
             value={email}

@@ -10,6 +10,49 @@
     }
   ],
   "paths": {
+    "/api/v1/badge": {
+      "get": {
+        "summary": "Read the Board's Powered by Gitback.us link",
+        "operationId": "badge",
+        "security": [
+          {
+            "publishableKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link the kits draw as Powered by Gitback.us, or null when the Board's Plan drops the badge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key, an unknown key, or a rotated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gitback could not read the key right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bugs": {
       "post": {
         "summary": "Report a bug, with an optional screenshot",
@@ -748,6 +791,36 @@
   },
   "components": {
     "schemas": {
+      "BadgeResponse": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "href"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
       "BugResponse": {
         "type": "object",
         "properties": {
@@ -773,17 +846,6 @@
         "required": [
           "id",
           "status"
-        ]
-      },
-      "Error": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "error"
         ]
       },
       "BugRequest": {

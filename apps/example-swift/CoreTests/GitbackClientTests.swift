@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import GitbackKitCore
 
@@ -33,6 +36,15 @@ struct GitbackClientTests {
     let call = SentCall(
       method: "GET", path: "/api/v1/feedback/matches", authorization: signature, query: "C++ & better support?")
     #expect(await board.calls == [call])
+  }
+
+  @Test func badgeLinkReadsTheBoardsLinkAndNoneWhenThePlanDropsIt() async throws {
+    #expect(await client.badgeLink() == URL(string: "https://gitback.us/?ref=your-org/your-repo"))
+    await board.answerBadge(nil)
+    #expect(await client.badgeLink() == nil)
+    await board.goOffline()
+    #expect(await client.badgeLink() == nil)
+    #expect(await board.calls.first == SentCall(method: "GET", path: "/api/v1/badge", authorization: signature))
   }
 
   @Test func matchesCutsALongTextWithoutSplittingAnEmoji() async throws {

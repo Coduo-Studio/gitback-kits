@@ -21,6 +21,7 @@ export function createFakeBoard({ key, postCap = 50 }: { key: string; postCap?: 
   const board = {
     key,
     published: true,
+    badgeHref: "https://gitback.us/?ref=acme/widgets" as string | null,
     items: [] as Item[],
     voters: new Map<string, Set<string>>(),
     bugs: [] as ReceivedBug[],
@@ -79,6 +80,7 @@ export function createFakeBoard({ key, postCap = 50 }: { key: string; postCap?: 
       if (blocked) return blocked;
       return HttpResponse.json<Schemas["RoadmapResponse"]>({ items: board.items });
     }),
+    http.get(`${FAKE_ORIGIN}/api/v1/badge`, ({ request }) => refused(request) ?? HttpResponse.json<Schemas["BadgeResponse"]>({ href: board.badgeHref })),
     http.post(`${FAKE_ORIGIN}/api/v1/votes`, vote(true)),
     http.delete(`${FAKE_ORIGIN}/api/v1/votes`, vote(false)),
     http.post(`${FAKE_ORIGIN}/api/v1/bugs`, async ({ request }) => {

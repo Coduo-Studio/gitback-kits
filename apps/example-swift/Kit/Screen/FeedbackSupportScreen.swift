@@ -26,6 +26,7 @@ struct FeedbackSupportScreen: View {
     .navigationTitle(GitbackWords.pageTitle)
     .navigationBarTitleDisplayMode(.inline)
     .task { if opensKeyboard { focus = .title } }
+    .task { await form.loadBadgeLink() }
     .onChange(of: form.action) {
       if focus != nil { focus = .title }
     }
@@ -42,6 +43,9 @@ struct FeedbackSupportScreen: View {
         GitbackMatchRows(form: form, place: .page)
           .layoutPriority(-1)
           .transition(GitbackMotion.contentFade)
+      }
+      if let link = form.badgeLink, form.matches == .none {
+        GitbackPoweredBy(link: link).frame(maxWidth: .infinity)
       }
       if form.action.takesEmail, form.result == nil {
         GitbackEmailField(

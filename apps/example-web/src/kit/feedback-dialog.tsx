@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { GitbackKitClient, KitPost, PostAnswer, PostType } from "./client";
 import { canAttach, IMAGE_REFUSED_LINE, type AttachedImage } from "./image";
 import { useMatches, type MatchRow } from "./matches";
-import { AlertLine, SEND_FAILED_LINE, StepClose } from "./parts";
+import { AlertLine, PoweredByGitback, SEND_FAILED_LINE, StepClose, useBadgeHref } from "./parts";
 import { SentStep, type SentPost } from "./sent-step";
 import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
@@ -68,6 +68,7 @@ export function FeedbackDialog({ open, onOpenChange, ...flow }: FeedbackDialogPr
 type FlowProps = Omit<FeedbackDialogProps, "open" | "onOpenChange"> & { busy: boolean; setBusy: (busy: boolean) => void; close: () => void };
 
 function FeedbackFlow({ client, email, appVersion, os, busy, setBusy, close }: FlowProps) {
+  const badgeHref = useBadgeHref(client);
   const [step, setStep] = useState<Step>({ name: "write" });
   const [type, setType] = useState<PostType>("feature");
   const [title, setTitle] = useState("");
@@ -158,6 +159,7 @@ function FeedbackFlow({ client, email, appVersion, os, busy, setBusy, close }: F
       busy={busy}
       onSend={send}
       onDone={close}
+      badgeHref={badgeHref}
     />
   );
 }
@@ -183,6 +185,7 @@ type WriteStepProps = {
   busy: boolean;
   onSend: () => void;
   onDone: () => void;
+  badgeHref: string | null;
 };
 
 function WriteStep(props: WriteStepProps) {
@@ -220,7 +223,8 @@ function WriteStep(props: WriteStepProps) {
       </div>
       {voteFailed && <AlertLine className="shrink-0">{VOTE_FAILED_LINE}</AlertLine>}
       {props.sendError && <AlertLine className="shrink-0">{SEND_LINES[props.sendError]}</AlertLine>}
-      <div className="flex shrink-0 justify-end gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        {props.badgeHref && <PoweredByGitback href={props.badgeHref} className="mr-auto" />}
         {anyVoted ? (
           <>
             <Button type="submit" variant="outline" size="lg" className="h-10 px-4" disabled={!ready}>
