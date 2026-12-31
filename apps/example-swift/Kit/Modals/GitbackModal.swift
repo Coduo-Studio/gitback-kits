@@ -72,7 +72,7 @@ struct GitbackModal: View {
             .accessibilityLabel(form.isSending ? GitbackWords.sending : GitbackWords.send)
         }
         GitbackPoweredBy(link: URL(string: "https://gitback.us/?ref=acme/app")!)
-          .frame(maxWidth: .infinity, alignment: form.action == .support ? .center : .leading)
+          .frame(maxWidth: .infinity)
           .padding(.top, 6)
           .padding(.horizontal, 18)
       }

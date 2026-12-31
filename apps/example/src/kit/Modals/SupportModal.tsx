@@ -53,7 +53,6 @@ export function SupportModal({ client, onClose }: { client: GitbackClient; onClo
             failure={failure}
             sending={sending}
             canSend={message.trim().length > 0 && isEmail(email.trim())}
-            centerBadge
             onClose={motion.close}
             onSend={() => void submit()}
           />

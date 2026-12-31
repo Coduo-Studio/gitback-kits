@@ -17,10 +17,10 @@ function GitbackMark({ color }: { color: string }) {
   );
 }
 
-export function PoweredByGitback({ href, centered = false }: { href: string; centered?: boolean }) {
+export function PoweredByGitback({ href }: { href: string }) {
   const { colors, fontFamily } = useTheme();
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel="Powered by Gitback.us" onPress={() => Linking.openURL(href)} style={[styles.row, centered && styles.centered]}>
+    <Pressable accessibilityRole="link" accessibilityLabel="Powered by Gitback.us" onPress={() => Linking.openURL(href)} style={styles.row}>
       <Text style={[styles.label, { color: colors.muted, fontFamily }]}>Powered by</Text>
       <GitbackMark color={colors.text} />
       <Text style={[styles.label, styles.name, { color: colors.text, fontFamily }]}>Gitback.us</Text>
@@ -29,8 +29,7 @@ export function PoweredByGitback({ href, centered = false }: { href: string; cen
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 5, minHeight: 32, marginTop: 6, marginHorizontal: 18 },
-  centered: { alignSelf: "center" },
+  row: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 5, minHeight: 32, marginTop: 6, marginHorizontal: 18 },
   label: { fontSize: 13, lineHeight: 16 },
   name: { fontWeight: "600" },
   mark: { flexDirection: "row", gap: MARK_GAP, width: MARK_SIZE, height: MARK_SIZE },
