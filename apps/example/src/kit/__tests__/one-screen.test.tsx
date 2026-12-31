@@ -221,7 +221,7 @@ test("SCREEN-03 on the result card of a held post I save an email for replies an
   await typeTitle(TITLE);
   await press(user, "Send");
   expect(await screen.findByRole("header", { name: "Held for review" })).toBeOnTheScreen();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("link", { name: "View post" })).toBeNull();
 
   await fireEvent.changeText(screen.getByLabelText("Email for replies"), EMAIL);
   board.failures.set("feedback-email-post", ANSWERED_FAILURES.offline);

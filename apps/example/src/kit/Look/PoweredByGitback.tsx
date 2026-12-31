@@ -1,4 +1,7 @@
+import type { GitbackClient } from "@gitback/core";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { useGitbackClient } from "../context";
 import { useTheme } from "./theme";
 
 const MARK_SIZE = 14;
@@ -17,8 +20,39 @@ function GitbackMark({ color }: { color: string }) {
   );
 }
 
-export function PoweredByGitback({ href }: { href: string }) {
+const badgeHrefs = new WeakMap<GitbackClient, Promise<string | null>>();
+
+function badgeHrefOf(client: GitbackClient): Promise<string | null> {
+  let href = badgeHrefs.get(client);
+  if (!href) {
+    href = client.badge().then(
+      (result) => (result.ok ? result.data.href : null),
+      () => null,
+    );
+    badgeHrefs.set(client, href);
+  }
+  return href;
+}
+
+function useBadgeHref(): string | null {
+  const client = useGitbackClient();
+  const [href, setHref] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    void badgeHrefOf(client).then((answer) => {
+      if (current) setHref(answer);
+    });
+    return () => {
+      current = false;
+    };
+  }, [client]);
+  return href;
+}
+
+export function PoweredByGitback() {
   const { colors, fontFamily } = useTheme();
+  const href = useBadgeHref();
+  if (!href) return null;
   return (
     <Pressable accessibilityRole="link" accessibilityLabel="Powered by Gitback.us" onPress={() => Linking.openURL(href)} style={styles.row}>
       <Text style={[styles.label, { color: colors.muted, fontFamily }]}>Powered by</Text>

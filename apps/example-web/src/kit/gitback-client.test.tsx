@@ -30,6 +30,7 @@ function stubbedFetch(answers: Answers, api = API) {
   const fetch = async ({ method, url: href, headers, body }: Request) => {
     const url = new URL(href);
     const call = `${method} ${url.origin}${url.pathname}`.replace(api, "");
+    if (call === "GET /badge") return Response.json({ href: null });
     sent.push({ call, authorization: headers.get("authorization"), isForm: body instanceof FormData, body: sentBody(body) });
     const answer = { "GET /feedback/matches": NO_MATCHES, ...answers }[call];
     if (!answer) throw new Error(`No stubbed answer for ${call}`);

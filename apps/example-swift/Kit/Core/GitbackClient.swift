@@ -99,6 +99,11 @@ struct GitbackClient: Sendable {
     _ = try await send(request("DELETE", "feedback/email", ["postId": postId]))
   }
 
+  func badgeLink() async -> URL? {
+    guard let badge = try? await answer(to: request("GET", "badge"), as: BadgeAnswer.self) else { return nil }
+    return badge.href.flatMap { URL(string: $0) }
+  }
+
   private func receipt(for request: URLRequest) async throws(GitbackFailure) -> GitbackReceipt {
     let post = try await answer(to: request, as: PostAnswer.self)
     switch post.status {
@@ -172,6 +177,10 @@ struct GitbackClient: Sendable {
 
   private struct MatchesAnswer: Decodable {
     let matches: [GitbackMatch]
+  }
+
+  private struct BadgeAnswer: Decodable {
+    let href: String?
   }
 
   private struct SupportAnswer: Decodable {

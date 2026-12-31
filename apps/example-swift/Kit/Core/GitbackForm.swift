@@ -34,6 +34,7 @@ final class GitbackForm {
   private(set) var result: GitbackResult?
   private(set) var failure: GitbackFailure?
   private(set) var screenshotLoad: Task<Void, Never>?
+  private(set) var badgeLink: URL?
   @ObservationIgnored private(set) var matchLookup: Task<Void, Never>?
 
   private var shownAction: GitbackAction
@@ -151,6 +152,10 @@ final class GitbackForm {
       screenshotLoad = nil
       if loaded == nil, action.takesScreenshot { failure = .offline }
     }
+  }
+
+  func loadBadgeLink() async {
+    badgeLink = await client.badgeLink()
   }
 
   func removeScreenshot() {

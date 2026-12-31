@@ -41,6 +41,7 @@ struct GitbackModal: View {
     }
     .onAppear { withAnimation(GitbackMotion.open) { isShown = true } }
     .task { if opensKeyboard { focus = .title } }
+    .task { await form.loadBadgeLink() }
   }
 
   private var shell: some View {
@@ -71,7 +72,9 @@ struct GitbackModal: View {
             .disabled(!form.canSend)
             .accessibilityLabel(form.isSending ? GitbackWords.sending : GitbackWords.send)
         }
-        GitbackPoweredBy(link: URL(string: "https://gitback.us/?ref=acme/app")!)
+      }
+      if let link = form.badgeLink {
+        GitbackPoweredBy(link: link)
           .frame(maxWidth: .infinity)
           .padding(.top, 6)
           .padding(.horizontal, 18)

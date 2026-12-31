@@ -105,6 +105,17 @@ describe("createGitbackClient", () => {
     expect(result).toEqual({ ok: true, data: { items: [] } });
   });
 
+  test("BADGE-01 badge() answers the Board's Powered by Gitback.us link, or null when its Plan drops it", async () => {
+    const { board, handlers } = createFakeBoard({ key: KEY });
+    server.use(...handlers);
+    const client = createGitbackClient({ key: KEY, baseUrl: FAKE_BASE_URL, storage: memoryStorage() });
+    expect(await client.badge()).toEqual({ ok: true, data: { href: "https://gitback.us/?ref=acme/widgets" } });
+    board.badgeHref = null;
+    expect(await client.badge()).toEqual({ ok: true, data: { href: null } });
+    const stranger = createGitbackClient({ key: "pk_other", baseUrl: FAKE_BASE_URL, storage: memoryStorage() });
+    expect(await stranger.badge()).toMatchObject({ ok: false, error: { kind: "unauthorized", status: 401 } });
+  });
+
   test("defaults baseUrl to gitback.us /api/v1 and sends the key as a bearer token", async () => {
     let seen: { url: string; authorization: string | null } | undefined;
     server.use(

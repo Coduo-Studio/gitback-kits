@@ -13,7 +13,7 @@ export function WriteFooter({ failure, sending, canSend, closeLabel = "Cancel", 
         <CancelPill label={closeLabel} disabled={sending} onPress={onClose} />
         <PrimaryPill label="Send" busyLabel={sending ? "Sending" : undefined} disabled={!canSend} onPress={onSend} />
       </Footer>
-      <PoweredByGitback href="https://gitback.us/?ref=acme/app" />
+      <PoweredByGitback />
     </>
   );
 }

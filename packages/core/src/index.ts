@@ -27,6 +27,7 @@ type SuccessStatus = 200 | 201;
 type ErrorStatus<Op extends OperationId> = Exclude<keyof Responses<Op>, SuccessStatus>;
 
 export const ERROR_KIND_BY_STATUS = {
+  badge: { 401: "unauthorized", 503: "server" },
   bugs: { 400: "invalid", 401: "unauthorized", 403: "unclaimed", 413: "too-large", 415: "unsupported-type", 429: "capped", 503: "server" },
   "feedback-email-post": { 400: "invalid", 401: "unauthorized", 404: "no-item", 503: "server" },
   "feedback-email-delete": { 400: "invalid", 401: "unauthorized", 404: "no-item", 503: "server" },
@@ -213,6 +214,7 @@ export function createGitbackClient({ key, baseUrl = DEFAULT_BASE_URL, storage, 
   };
 
   const operations = {
+    badge: () => settle("badge", (signal) => api.GET("/api/v1/badge", { signal })),
     bugs: ({ screenshot, ...fields }: BugInput) =>
       settleIdentified("bugs", identity, (who, signal) => {
         const body = { ...fields, ...who, ...(screenshot ? { screenshot } : {}) };

@@ -49,4 +49,5 @@ export type GitbackKitClient = {
   saveEmail(postEmail: PostEmail): Promise<SaveEmailAnswer>;
   stopEmails(postId: string): Promise<StopEmailsAnswer>;
   sendToSupport(message: SupportMessage): Promise<SupportAnswer>;
+  badgeHref(): Promise<string | null>;
 };

@@ -23,6 +23,7 @@ export function createFakeClient() {
     searches: [] as string[],
     nextStatus: "written" as Status,
     failures: new Map<OperationId, Failure>(),
+    badgeHref: "https://gitback.us/?ref=acme/app" as string | null,
   };
 
   const failed = <Op extends OperationId>(operationId: Op): GitbackResult<Op> | null => {
@@ -46,6 +47,7 @@ export function createFakeClient() {
   };
 
   const client: GitbackClient = {
+    badge: async () => failed("badge") ?? { ok: true, data: { href: board.badgeHref } },
     feedback: async (input) => {
       const failure = failed("feedback");
       if (failure) return failure;

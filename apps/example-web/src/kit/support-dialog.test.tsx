@@ -3,7 +3,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { SupportAnswer } from "./client";
-import { createFakeClient, type NextAnswer } from "./fake-client";
+import { createFakeClient, FAKE_BADGE_HREF, type NextAnswer } from "./fake-client";
+import { FeedbackDialog } from "./feedback-dialog";
 import { EMAIL_NOT_REMEMBERED_WARNING, REPLY_EMAIL_STORAGE_KEY } from "./storage";
 import { SupportDialog } from "./support-dialog";
 
@@ -190,5 +191,30 @@ describe("Support", () => {
     await act(async () => answer({ kind: "sent", mailed: true }));
     expect(await screen.findByRole("heading", { name: "Message sent" })).toBeInTheDocument();
     expect(sendToSupport).toHaveBeenCalledExactlyOnceWith({ message: "Help", email: "maya@example.com" });
+  });
+});
+
+describe("Powered by Gitback.us", () => {
+  test("BADGE-01 on web both dialogs show Powered by Gitback.us linking to the Board's link, and none when its Plan drops it", async () => {
+    const client = createFakeClient();
+    const { unmount } = render(<SupportDialog open onOpenChange={vi.fn()} client={client} />);
+    expect(await screen.findByRole("link", { name: "Powered by Gitback.us" })).toHaveAttribute("href", FAKE_BADGE_HREF);
+    unmount();
+    render(<FeedbackDialog open onOpenChange={vi.fn()} client={client} appVersion="1.0" os="macOS" />);
+    expect(await screen.findByRole("link", { name: "Powered by Gitback.us" })).toHaveAttribute("target", "_blank");
+  });
+
+  test("BADGE-01 on web a Board whose Plan drops the badge, or a failed read, shows none", async () => {
+    for (const answer of [async () => null, async () => Promise.reject(new Error("offline"))]) {
+      const client = createFakeClient();
+      const read = vi.spyOn(client, "badgeHref").mockImplementation(answer);
+      const { unmount } = render(<SupportDialog open onOpenChange={vi.fn()} client={client} />);
+      await act(async () => {
+        await read.mock.results[0]?.value.catch(() => null);
+      });
+      expect(read).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("link", { name: "Powered by Gitback.us" })).toBeNull();
+      unmount();
+    }
   });
 });

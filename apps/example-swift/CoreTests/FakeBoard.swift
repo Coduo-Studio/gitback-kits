@@ -33,6 +33,7 @@ actor FakeBoard {
   private var postsMade = 0
   private var postStatus = "written"
   private var supportMailed = true
+  private var badgeHref: String? = "https://gitback.us/?ref=your-org/your-repo"
   private var failingStatus: Int?
   private var rawAnswer: String?
   private var isOffline = false
@@ -46,6 +47,7 @@ actor FakeBoard {
 
   func answerPosts(as status: String) { postStatus = status }
   func answerSupport(mailed: Bool) { supportMailed = mailed }
+  func answerBadge(_ href: String?) { badgeHref = href }
   func fail(with status: Int?) { failingStatus = status }
   func answer(raw: String) { rawAnswer = raw }
   func goOffline(_ offline: Bool = true) { isOffline = offline }
@@ -92,6 +94,7 @@ actor FakeBoard {
     guard call.authorization == "Bearer \(Self.key)" else { return try error(401, code: "unauthorized") }
     if let failingStatus { return try error(failingStatus) }
     if call.path == "/api/v1/feedback/matches" { return try matches(for: call.query ?? "") }
+    if call.path == "/api/v1/badge" { return try checked(200, ["href": badgeHref ?? NSNull()], as: "BadgeResponse") }
 
     let requests = [
       "/api/v1/feedback": "FeedbackRequest", "/api/v1/bugs": "BugRequest", "/api/v1/support": "SupportRequest",
