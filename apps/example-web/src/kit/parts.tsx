@@ -59,11 +59,16 @@ const GITBACK_MARK =
 const badgeHrefs = new WeakMap<GitbackKitClient, Promise<string | null>>();
 
 function badgeHrefOf(client: GitbackKitClient): Promise<string | null> {
-  let href = badgeHrefs.get(client);
-  if (!href) {
-    href = client.badgeHref().catch(() => null);
-    badgeHrefs.set(client, href);
-  }
+  const cached = badgeHrefs.get(client);
+  if (cached) return cached;
+  const href = client.badgeHref().then(
+    (answer) => (typeof answer === "string" && answer.startsWith("https://") ? answer : null),
+    () => {
+      badgeHrefs.delete(client);
+      return null;
+    },
+  );
+  badgeHrefs.set(client, href);
   return href;
 }
 

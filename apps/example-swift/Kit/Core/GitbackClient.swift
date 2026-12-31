@@ -101,7 +101,8 @@ struct GitbackClient: Sendable {
 
   func badgeLink() async -> URL? {
     guard let badge = try? await answer(to: request("GET", "badge"), as: BadgeAnswer.self) else { return nil }
-    return badge.href.flatMap { URL(string: $0) }
+    guard let link = badge.href.flatMap({ URL(string: $0) }), link.scheme == "https" else { return nil }
+    return link
   }
 
   private func receipt(for request: URLRequest) async throws(GitbackFailure) -> GitbackReceipt {

@@ -72,7 +72,8 @@ export function createGitbackKitClient(gitback: GitbackClient): GitbackKitClient
     },
     badgeHref: async () => {
       const result = await gitback.badge();
-      return result.ok ? result.data.href : null;
+      if (!result.ok) throw refusal(result.error);
+      return result.data.href;
     },
   };
 }

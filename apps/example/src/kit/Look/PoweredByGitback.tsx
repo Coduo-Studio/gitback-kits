@@ -23,14 +23,18 @@ function GitbackMark({ color }: { color: string }) {
 const badgeHrefs = new WeakMap<GitbackClient, Promise<string | null>>();
 
 function badgeHrefOf(client: GitbackClient): Promise<string | null> {
-  let href = badgeHrefs.get(client);
-  if (!href) {
-    href = client.badge().then(
-      (result) => (result.ok ? result.data.href : null),
-      () => null,
-    );
-    badgeHrefs.set(client, href);
-  }
+  const cached = badgeHrefs.get(client);
+  if (cached) return cached;
+  const forget = () => {
+    badgeHrefs.delete(client);
+    return null;
+  };
+  const href = client.badge().then((result) => {
+    if (!result.ok) return forget();
+    const { href: answer } = result.data;
+    return typeof answer === "string" && answer.startsWith("https://") ? answer : null;
+  }, forget);
+  badgeHrefs.set(client, href);
   return href;
 }
 
@@ -54,7 +58,7 @@ export function PoweredByGitback() {
   const href = useBadgeHref();
   if (!href) return null;
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel="Powered by Gitback.us" onPress={() => Linking.openURL(href)} style={styles.row}>
+    <Pressable accessibilityRole="link" accessibilityLabel="Powered by Gitback.us" onPress={() => void Linking.openURL(href).catch(() => undefined)} style={styles.row}>
       <Text style={[styles.label, { color: colors.muted, fontFamily }]}>Powered by</Text>
       <GitbackMark color={colors.text} />
       <Text style={[styles.label, styles.name, { color: colors.text, fontFamily }]}>Gitback.us</Text>
