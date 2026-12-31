@@ -71,6 +71,10 @@ struct GitbackModal: View {
             .disabled(!form.canSend)
             .accessibilityLabel(form.isSending ? GitbackWords.sending : GitbackWords.send)
         }
+        GitbackPoweredBy(link: URL(string: "https://gitback.us/?ref=acme/app")!)
+          .frame(maxWidth: .infinity, alignment: form.action == .support ? .center : .leading)
+          .padding(.top, 6)
+          .padding(.horizontal, 18)
       }
     }
     .padding(GitbackTheme.shellPadding)

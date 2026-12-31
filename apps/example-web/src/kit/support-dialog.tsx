@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { GitbackKitClient, SupportAnswer } from "./client";
-import { AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
+import { PoweredByGitback, AlertLine, CHECK_EMAIL_LINE, DoneStep, SEND_FAILED_LINE, StepClose } from "./parts";
 import { rememberedEmail, rememberEmail } from "./storage";
 import { FIT_ABOVE_KEYBOARD, useAboveKeyboardStyle } from "./visible-viewport";
 
@@ -106,6 +106,7 @@ function SupportFlow({
           {failed ? "Try again" : "Send"}
         </Button>
       </div>
+      <PoweredByGitback href="https://gitback.us/?ref=acme/app" className="self-center" />
       <StepClose />
     </form>
   );
